@@ -834,117 +834,71 @@ function ModalEdicao({
         throw errorAluno
       }
 
-      if (
-        form.oficinas.length >
-        0
-      ) {
-        const {
-          data: oficinasBanco,
-          error:
-            errorBuscaOficinas,
-        } = await supabase
-          .from('oficinas')
-          .select(
-            'id, nome'
-          )
-          .in(
-            'nome',
-            form.oficinas
-          )
+      // Sincroniza as oficinas do período: insere as marcadas e remove as desmarcadas
+      let oficinasSelecionadas = []
 
-        if (
-          errorBuscaOficinas
-        ) {
+      if (form.oficinas.length > 0) {
+        const { data: oficinasBanco, error: errorBuscaOficinas } =
+          await supabase
+            .from('oficinas')
+            .select('id, nome')
+            .in('nome', form.oficinas)
+
+        if (errorBuscaOficinas) {
           throw errorBuscaOficinas
         }
 
-        if (
-          oficinasBanco?.length >
-          0
-        ) {
-          const {
-            data:
-              jaMatriculado,
-            error:
-              erroMatriculas,
-          } = await supabase
-            .from(
-              'matriculas_oficinas'
-            )
-            .select(
-              'oficina_id'
-            )
-            .eq(
-              'aluno_id',
-              aluno.id
-            )
-            .eq(
-              'ano_letivo',
-              ANO_ATUAL
-            )
-            .eq(
-              'periodo_letivo',
-              PERIODO_PADRAO
-            )
+        oficinasSelecionadas = oficinasBanco || []
+      }
 
-          if (
-            erroMatriculas
-          ) {
-            throw erroMatriculas
-          }
+      const { data: jaMatriculado, error: erroMatriculas } = await supabase
+        .from('matriculas_oficinas')
+        .select('oficina_id')
+        .eq('aluno_id', aluno.id)
+        .eq('ano_letivo', ANO_ATUAL)
+        .eq('periodo_letivo', PERIODO_PADRAO)
 
-          const idsExistentes =
-            (
-              jaMatriculado ||
-              []
-            ).map(
-              matricula =>
-                matricula
-                  .oficina_id
-            )
+      if (erroMatriculas) {
+        throw erroMatriculas
+      }
 
-          const novas =
-            oficinasBanco
-              .filter(
-                oficina =>
-                  !idsExistentes.includes(
-                    oficina.id
-                  )
-              )
-              .map(
-                oficina => ({
-                  aluno_id:
-                    aluno.id,
+      const idsExistentes = (jaMatriculado || []).map(m => m.oficina_id)
+      const idsSelecionados = oficinasSelecionadas.map(o => o.id)
 
-                  oficina_id:
-                    oficina.id,
+      const idsRemover = idsExistentes.filter(
+        id => !idsSelecionados.includes(id)
+      )
 
-                  ano_letivo:
-                    ANO_ATUAL,
+      if (idsRemover.length > 0) {
+        const { error: errorDeleteOficinas } = await supabase
+          .from('matriculas_oficinas')
+          .delete()
+          .eq('aluno_id', aluno.id)
+          .eq('ano_letivo', ANO_ATUAL)
+          .eq('periodo_letivo', PERIODO_PADRAO)
+          .in('oficina_id', idsRemover)
 
-                  periodo_letivo:
-                    PERIODO_PADRAO,
-                })
-              )
+        if (errorDeleteOficinas) {
+          throw errorDeleteOficinas
+        }
+      }
 
-          if (
-            novas.length > 0
-          ) {
-            const {
-              error:
-                errorInsertOficinas,
-            } = await supabase
-              .from(
-                'matriculas_oficinas'
-              )
-              .insert(novas)
+      const novas = oficinasSelecionadas
+        .filter(o => !idsExistentes.includes(o.id))
+        .map(o => ({
+          aluno_id: aluno.id,
+          oficina_id: o.id,
+          ano_letivo: ANO_ATUAL,
+          periodo_letivo: PERIODO_PADRAO,
+        }))
 
-            if (
-              errorInsertOficinas
-            ) {
-              throw errorInsertOficinas
-            }
-          }
+      if (novas.length > 0) {
+        const { error: errorInsertOficinas } = await supabase
+          .from('matriculas_oficinas')
+          .insert(novas)
+
+        if (errorInsertOficinas) {
+          throw errorInsertOficinas
         }
       }
 
