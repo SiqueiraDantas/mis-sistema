@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { jsPDF } from 'jspdf'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../../contexts/AuthContext'
-import logoMadeInSertao from '../../assets/logo-madeinsertao.png'
+import logoMadeInSertao from '../../assets/logo-madeinsertao-cor.png'
 import {
   Plus,
   X,
@@ -18,6 +18,8 @@ import {
   Calendar,
   Download,
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL, PERIODO_ATUAL } from '../../config/periodo'
+import { buscarTodasPaginas } from '../../utils/paginacao'
 
 const OFICINAS = [
   'Flauta Doce',
@@ -43,8 +45,8 @@ const DIAS = [
   'Sexta',
 ]
 
-const ANO_ATUAL = new Date().getFullYear()
-const PERIODO_PADRAO = '2026.2'
+const ANO_ATUAL = ANO_LETIVO_ATUAL
+const PERIODO_PADRAO = PERIODO_ATUAL
 
 const RODAPE_EXPORTACAO = [
   'Associação Musical de Madalena - Made In Sertão - CNPJ 11.197.755/0001-44',
@@ -115,6 +117,58 @@ function formatarTelefoneExportacao(valor) {
   }
 
   return valor ? String(valor).trim() : ''
+}
+
+function formatarCpfExportacao(valor) {
+  const d = String(valor || '').replace(/\D/g, '')
+  if (d.length !== 11) return valor ? String(valor).trim() : ''
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+}
+
+function idadeExportacao(dataNascimento, idadeGravada) {
+  const m = String(dataNascimento || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return idadeGravada != null && idadeGravada !== '' ? String(idadeGravada) : ''
+  const hoje = new Date()
+  let idade = hoje.getFullYear() - Number(m[1])
+  const fezAniversario =
+    hoje.getMonth() + 1 > Number(m[2]) ||
+    (hoje.getMonth() + 1 === Number(m[2]) && hoje.getDate() >= Number(m[3]))
+  if (!fezAniversario) idade -= 1
+  return idade >= 0 ? String(idade) : ''
+}
+
+function dataBrExportacao(valor) {
+  const m = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
+}
+
+// Colunas que podem ser escolhidas na exportação da lista de turmas.
+// "peso" define a largura relativa de cada coluna no PDF.
+const COLUNAS_EXPORTACAO = [
+  { id: 'responsavel', rotulo: 'Nome do responsável', titulo: 'RESPONSÁVEL', peso: 3 },
+  { id: 'telefone', rotulo: 'Telefone do responsável', titulo: 'TELEFONE', peso: 1.7 },
+  { id: 'cpf', rotulo: 'CPF do aluno', titulo: 'CPF', peso: 1.6 },
+  { id: 'idade', rotulo: 'Idade', titulo: 'IDADE', peso: 0.7 },
+  { id: 'nascimento', rotulo: 'Data de nascimento', titulo: 'NASCIMENTO', peso: 1.3 },
+  { id: 'escola', rotulo: 'Escola onde estuda', titulo: 'ESCOLA', peso: 3 },
+  { id: 'bairro', rotulo: 'Bairro', titulo: 'BAIRRO', peso: 1.8 },
+  { id: 'matricula', rotulo: 'Nº de matrícula', titulo: 'Nº MATRÍCULA', peso: 2 },
+]
+
+const COLUNAS_PADRAO = ['responsavel', 'telefone']
+
+const CHAVE_COLUNAS_EXPORTACAO = 'mis_colunas_exportacao_turmas'
+
+function lerColunasSalvas() {
+  try {
+    const salvas = JSON.parse(localStorage.getItem(CHAVE_COLUNAS_EXPORTACAO) || 'null')
+    if (Array.isArray(salvas)) {
+      return salvas.filter(id => COLUNAS_EXPORTACAO.some(c => c.id === id))
+    }
+  } catch {
+    // sem acesso ao armazenamento: usa o padrão
+  }
+  return COLUNAS_PADRAO
 }
 
 function normalizarNomeArquivo(valor) {
@@ -332,7 +386,7 @@ function ModalTurma({
   }
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[9999] overflow-y-auto">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] overflow-y-auto">
       <div className="min-h-full flex items-start justify-center p-3 py-6">
 
         <div className="w-full max-w-lg bg-mis-bg2 border border-mis-borda rounded-xl2 animate-fade-in">
@@ -365,7 +419,7 @@ function ModalTurma({
             <div>
               <label className="mis-label">
                 Nome{' '}
-                <span className="text-amarelo">
+                <span className="text-amarelo-texto">
                   *
                 </span>
               </label>
@@ -387,7 +441,7 @@ function ModalTurma({
             <div>
               <label className="mis-label">
                 Oficina{' '}
-                <span className="text-amarelo">
+                <span className="text-amarelo-texto">
                   *
                 </span>
               </label>
@@ -460,7 +514,7 @@ function ModalTurma({
             <div>
               <label className="mis-label">
                 Dias da semana{' '}
-                <span className="text-amarelo">
+                <span className="text-amarelo-texto">
                   *
                 </span>
               </label>
@@ -477,7 +531,7 @@ function ModalTurma({
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                         form.dias_semana
                           .includes(dia)
-                          ? 'bg-amarelo/15 border-amarelo text-amarelo'
+                          ? 'bg-amarelo/15 border-amarelo text-amarelo-texto'
                           : 'bg-mis-bg3 border-mis-borda text-mis-texto2 hover:border-amarelo/40'
                       }`}
                     >
@@ -514,7 +568,7 @@ function ModalTurma({
               <div>
                 <label className="mis-label">
                   Início{' '}
-                  <span className="text-amarelo">
+                  <span className="text-amarelo-texto">
                     *
                   </span>
                 </label>
@@ -538,7 +592,7 @@ function ModalTurma({
               <div>
                 <label className="mis-label">
                   Fim{' '}
-                  <span className="text-amarelo">
+                  <span className="text-amarelo-texto">
                     *
                   </span>
                 </label>
@@ -561,7 +615,7 @@ function ModalTurma({
             </div>
 
             {erro && (
-              <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
+              <div className="bg-red-100 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
                 <AlertCircle size={13} />
                 {erro}
               </div>
@@ -584,7 +638,7 @@ function ModalTurma({
             >
               {loading
                 ? (
-                  <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
                 )
                 : (
                   <>
@@ -720,7 +774,9 @@ function ModalAlunos({
 
   useEffect(() => {
     carregar()
-  }, [])
+    // recarrega só quando muda a turma aberta no modal
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turma.id])
 
   async function toggleAluno(
     alunoId
@@ -879,7 +935,7 @@ function ModalAlunos({
     )
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[9999] overflow-y-auto">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] overflow-y-auto">
 
       <div className="min-h-full flex items-start justify-center p-3 py-6">
 
@@ -1021,7 +1077,7 @@ function ModalAlunos({
                               : vinculado && (
                                   <Check
                                     size={10}
-                                    className="text-black"
+                                    className="text-white"
                                   />
                                 )
                             }
@@ -1087,14 +1143,14 @@ function ModalExcluir({
   }
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[9999] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] flex items-center justify-center p-4">
 
       <div className="w-full max-w-sm bg-mis-bg2 border border-mis-borda rounded-xl2 p-5 animate-fade-in">
 
-        <div className="w-11 h-11 rounded-full bg-red-900/30 flex items-center justify-center mb-4 mx-auto">
+        <div className="w-11 h-11 rounded-full bg-red-100 flex items-center justify-center mb-4 mx-auto">
           <Trash2
             size={20}
-            className="text-red-400"
+            className="text-red-700"
           />
         </div>
 
@@ -1110,7 +1166,7 @@ function ModalExcluir({
           {turma.nome}?
         </p>
 
-        <p className="text-xs text-red-400 text-center mb-4">
+        <p className="text-xs text-red-700 text-center mb-4">
           Esta ação não pode ser desfeita.
         </p>
 
@@ -1126,11 +1182,11 @@ function ModalExcluir({
           <button
             onClick={confirmar}
             disabled={loading}
-            className="flex-1 py-2 rounded-lg font-bold text-sm bg-red-900/40 border border-red-800 text-red-400 hover:bg-red-900/60 transition-colors flex items-center justify-center gap-2"
+            className="flex-1 py-2 rounded-lg font-bold text-sm bg-red-100 border border-red-200 text-red-700 hover:bg-red-200 transition-colors flex items-center justify-center gap-2"
           >
             {loading
               ? (
-                <div className="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-red-300 border-t-red-400 rounded-full animate-spin" />
               )
               : (
                 <>
@@ -1171,9 +1227,23 @@ function ModalExportarListas({
   ] = useState(false)
 
   const [
-    incluirContatos,
-    setIncluirContatos,
-  ] = useState(true)
+    colunasSelecionadas,
+    setColunasSelecionadas,
+  ] = useState(lerColunasSalvas)
+
+  function alternarColuna(id) {
+    setColunasSelecionadas(atual => {
+      const nova = atual.includes(id)
+        ? atual.filter(c => c !== id)
+        : COLUNAS_EXPORTACAO.map(c => c.id).filter(c => c === id || atual.includes(c))
+      try {
+        localStorage.setItem(CHAVE_COLUNAS_EXPORTACAO, JSON.stringify(nova))
+      } catch {
+        // ignora
+      }
+      return nova
+    })
+  }
 
   const [erro, setErro] =
     useState('')
@@ -1230,10 +1300,8 @@ function ModalExportarListas({
           turma => turma.id
         )
 
-      const {
-        data,
-        error,
-      } = await supabase
+      // Busca todas as páginas (o Supabase limita a 1000 linhas por consulta)
+      const data = await buscarTodasPaginas(() => supabase
         .from('frequencias')
         .select(`
           turma_id,
@@ -1243,6 +1311,12 @@ function ModalExportarListas({
             nome,
             status,
             periodo_letivo,
+            cpf,
+            idade,
+            data_nascimento,
+            escola_origem,
+            bairro,
+            numero_matricula,
             responsaveis (
               nome,
               telefone
@@ -1257,10 +1331,8 @@ function ModalExportarListas({
           'data_aula',
           null
         )
+        .order('id'))
 
-      if (error) {
-        throw error
-      }
 
       const alunosPorTurma =
         new Map(
@@ -1335,6 +1407,21 @@ function ModalExportarListas({
                 formatarTelefoneExportacao(
                   responsavel?.telefone
                 ),
+              cpf:
+                formatarCpfExportacao(aluno?.cpf),
+              idade:
+                idadeExportacao(
+                  aluno?.data_nascimento,
+                  aluno?.idade
+                ),
+              nascimento:
+                dataBrExportacao(aluno?.data_nascimento),
+              escola:
+                aluno?.escola_origem?.trim() || '',
+              bairro:
+                aluno?.bairro?.trim() || '',
+              matricula:
+                aluno?.numero_matricula || '',
             }
           )
       }
@@ -1346,10 +1433,21 @@ function ModalExportarListas({
           () => null
         )
 
+      const colunasExtras =
+        COLUNAS_EXPORTACAO.filter(c =>
+          colunasSelecionadas.includes(c.id)
+        )
+
+      // Com muitas colunas, a folha fica deitada (paisagem)
+      const pesoTotal =
+        3.2 + colunasExtras.reduce((soma, c) => soma + c.peso, 0)
+
       const doc =
         new jsPDF({
           orientation:
-            'portrait',
+            pesoTotal > 9.5
+              ? 'landscape'
+              : 'portrait',
 
           unit:
             'mm',
@@ -1393,9 +1491,9 @@ function ModalExportarListas({
             logoDataUrl,
             'PNG',
             16,
-            10,
-            14,
-            14
+            12,
+            16,
+            16 * 149 / 279
           )
         }
 
@@ -1609,7 +1707,7 @@ function ModalExportarListas({
           continue
         }
 
-        if (!incluirContatos) {
+        if (colunasExtras.length === 0) {
           const alturaPrevista =
             12 + alunosTurma.length * 5
 
@@ -1644,12 +1742,21 @@ function ModalExportarListas({
           continue
         }
 
-        // Lista com responsável e telefone (tabela)
+        // Tabela com as colunas escolhidas
+        const larguraUtil = larguraPagina - 32
+        const espacoEntreColunas = 3
+        let xAtual = 16
+
         const colunas = [
-          { titulo: 'ALUNO', x: 16, largura: 76 },
-          { titulo: 'RESPONSÁVEL', x: 96, largura: 62 },
-          { titulo: 'TELEFONE', x: 162, largura: 32 },
-        ]
+          { titulo: 'ALUNO', peso: 3.2, campo: 'nome' },
+          ...colunasExtras.map(c => ({ titulo: c.titulo, peso: c.peso, campo: c.id })),
+        ].map(coluna => {
+          const largura =
+            (larguraUtil * coluna.peso) / pesoTotal - espacoEntreColunas
+          const resultado = { ...coluna, x: xAtual, largura }
+          xAtual += largura + espacoEntreColunas
+          return resultado
+        })
 
         function escreverCabecalhoTabela() {
           doc.setFillColor(238, 238, 238)
@@ -1677,13 +1784,15 @@ function ModalExportarListas({
           doc.setFont('helvetica', 'normal')
           doc.setFontSize(9)
 
-          const celulas = [
-            `${index + 1}. ${aluno.nome}`,
-            aluno.responsavel || '—',
-            aluno.telefone || '—',
-          ].map((texto, i) =>
-            doc.splitTextToSize(texto, colunas[i].largura)
-          )
+          const celulas = colunas
+            .map(coluna =>
+              coluna.campo === 'nome'
+                ? `${index + 1}. ${aluno.nome}`
+                : aluno[coluna.campo] || '—'
+            )
+            .map((texto, i) =>
+              doc.splitTextToSize(String(texto), colunas[i].largura)
+            )
 
           const alturaLinha =
             Math.max(...celulas.map(c => c.length)) * 4.2 + 1.8
@@ -1751,7 +1860,7 @@ function ModalExportarListas({
   }
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[9999] overflow-y-auto">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] overflow-y-auto">
 
       <div className="min-h-full flex items-start justify-center p-3 py-6">
 
@@ -1908,39 +2017,69 @@ function ModalExportarListas({
             )}
 
             <div className="pt-1">
-              <label className="mis-label">
-                Conteúdo da lista
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="mis-label mb-0">
+                  O que vai na lista
+                </span>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIncluirContatos(true)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                    incluirContatos
-                      ? 'border-amarelo bg-amarelo/10 text-amarelo'
-                      : 'border-mis-borda bg-mis-bg3 text-mis-texto2 hover:border-amarelo/30'
-                  }`}
-                >
-                  Aluno, responsável e telefone
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIncluirContatos(false)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                    !incluirContatos
-                      ? 'border-amarelo bg-amarelo/10 text-amarelo'
-                      : 'border-mis-borda bg-mis-bg3 text-mis-texto2 hover:border-amarelo/30'
-                  }`}
-                >
-                  Somente nome do aluno
-                </button>
+                {colunasSelecionadas.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setColunasSelecionadas([])
+                      try {
+                        localStorage.setItem(CHAVE_COLUNAS_EXPORTACAO, '[]')
+                      } catch {
+                        // ignora
+                      }
+                    }}
+                    className="text-xs text-mis-texto2 hover:text-amarelo-texto"
+                  >
+                    Limpar
+                  </button>
+                )}
               </div>
+
+              <p className="text-xs text-mis-texto2 mb-2">
+                O nome do aluno sempre aparece. Marque o que mais quiser incluir:
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {COLUNAS_EXPORTACAO.map(coluna => {
+                  const marcada =
+                    colunasSelecionadas.includes(coluna.id)
+
+                  return (
+                    <label
+                      key={coluna.id}
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer transition-all ${
+                        marcada
+                          ? 'border-amarelo bg-amarelo/10 text-mis-texto'
+                          : 'border-mis-borda bg-mis-bg3 text-mis-texto2 hover:border-amarelo/40'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={marcada}
+                        onChange={() => alternarColuna(coluna.id)}
+                        className="w-4 h-4 accent-amarelo"
+                      />
+
+                      {coluna.rotulo}
+                    </label>
+                  )
+                })}
+              </div>
+
+              {colunasSelecionadas.some(id => id === 'cpf' || id === 'telefone') && (
+                <p className="text-[11px] text-mis-texto2 mt-2">
+                  A lista terá dados pessoais (CPF/telefone). Compartilhe só com quem precisa.
+                </p>
+              )}
             </div>
 
             {erro && (
-              <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
+              <div className="bg-red-100 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
                 <AlertCircle
                   size={13}
                 />
@@ -1967,7 +2106,7 @@ function ModalExportarListas({
             >
               {gerando
                 ? (
-                  <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
                 )
                 : (
                   <>
@@ -2000,7 +2139,7 @@ function GradeSemanal({
   ].sort()
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 z-[9999] overflow-y-auto">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] overflow-y-auto">
 
       <div className="min-h-full flex items-start justify-center p-3 py-6">
 
@@ -2075,7 +2214,7 @@ function GradeSemanal({
                           key={horario}
                           className="border-t border-mis-borda"
                         >
-                          <td className="py-2 pr-3 font-bold text-amarelo align-top whitespace-nowrap">
+                          <td className="py-2 pr-3 font-bold text-amarelo-texto align-top whitespace-nowrap">
                             {horario
                               ?.slice(
                                 0,
@@ -2116,7 +2255,7 @@ function GradeSemanal({
                                           {turma.nome}
                                         </p>
 
-                                        <p className="text-amarelo mt-0.5">
+                                        <p className="text-amarelo-texto mt-0.5">
                                           {turma
                                             .oficinas
                                             ?.nome}
@@ -2621,7 +2760,7 @@ export default function Turmas() {
 
                         <div className="flex-shrink-0 text-center w-14">
 
-                          <p className="text-xs font-bold text-amarelo">
+                          <p className="text-xs font-bold text-amarelo-texto">
                             {turma
                               .horario_inicio
                               ?.slice(
@@ -2696,7 +2835,7 @@ export default function Turmas() {
                               )
                             }
                             title="Alunos"
-                            className="p-1.5 rounded-lg border border-mis-borda text-mis-texto2 hover:text-amarelo hover:border-amarelo/40 transition-colors"
+                            className="p-1.5 rounded-lg border border-mis-borda text-mis-texto2 hover:text-amarelo-texto hover:border-amarelo/40 transition-colors"
                           >
                             <Users size={14} />
                           </button>
@@ -2724,7 +2863,7 @@ export default function Turmas() {
                                   )
                                 }
                                 title="Excluir"
-                                className="p-1.5 rounded-lg border border-red-900/40 text-red-400 hover:bg-red-900/20 transition-colors"
+                                className="p-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 transition-colors"
                               >
                                 <Trash2
                                   size={14}

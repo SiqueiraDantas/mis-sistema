@@ -1,10 +1,5 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { autenticar, buscarTodas, corsHeaders } from '../_shared/auth.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
 
 function esc(s: string) {
@@ -122,27 +117,49 @@ function crc32(d:Uint8Array): number {
   return(c^0xFFFFFFFF)>>>0
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
+  const CORS = corsHeaders(req)
   if(req.method==='OPTIONS') return new Response('ok',{headers:CORS})
+
+  const auth = await autenticar(req, ['diretor', 'dev'])
+  if (!auth.ok) return auth.response
+
   try {
     const body = await req.json()
-    const { data_inicio, data_fim, numero_relatorio, tipo_parcial, nome_responsavel, cpf_responsavel, acoes_desenvolvidas, numero_instrumento } = body
+    const { data_inicio, data_fim, numero_relatorio, tipo_parcial, nome_responsavel, cpf_responsavel, acoes_desenvolvidas, numero_instrumento, periodo_letivo } = body
 
     if(!data_inicio || !data_fim)
       return new Response(JSON.stringify({erro:'data_inicio e data_fim são obrigatórios'}),{status:400,headers:{...CORS,'Content-Type':'application/json'}})
 
-    const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const sb = auth.admin
 
-    const [{data:freqs},{data:matriculas},{data:planos},{data:aulas}] = await Promise.all([
-      sb.from('frequencias').select('status').gte('data_aula',data_inicio).lte('data_aula',data_fim),
-      sb.from('matriculas_oficinas').select('aluno_id'),
-      sb.from('planos_aula').select('objetivos').gte('data_aula',data_inicio).lte('data_aula',data_fim).not('objetivos','is',null),
-      sb.from('planos_aula').select('data_aula').gte('data_aula',data_inicio).lte('data_aula',data_fim),
+    // Contagens feitas no banco (sem o limite de 1000 linhas por consulta)
+    const contar = async (consulta: PromiseLike<{ count: number | null; error: unknown }>) => {
+      const { count, error } = await consulta
+      if (error) throw error
+      return count || 0
+    }
+
+    const [totalFreqs, presencas, totalAulas, planos, matriculas] = await Promise.all([
+      contar(sb.from('frequencias').select('*', { count: 'exact', head: true })
+        .gte('data_aula', data_inicio).lte('data_aula', data_fim)),
+      contar(sb.from('frequencias').select('*', { count: 'exact', head: true })
+        .gte('data_aula', data_inicio).lte('data_aula', data_fim).eq('status', 'presente')),
+      contar(sb.from('planos_aula').select('*', { count: 'exact', head: true })
+        .gte('data_aula', data_inicio).lte('data_aula', data_fim)),
+      buscarTodas<{ objetivos: string }>(() => sb.from('planos_aula').select('objetivos')
+        .gte('data_aula', data_inicio).lte('data_aula', data_fim)
+        .not('objetivos', 'is', null).order('id')),
+      // Alunos matriculados SOMENTE no período do relatório
+      buscarTodas<{ aluno_id: string }>(() => {
+        let q = sb.from('matriculas_oficinas').select('aluno_id')
+        if (periodo_letivo) {
+          q = q.eq('periodo_letivo', periodo_letivo)
+        }
+        return q.order('aluno_id').order('oficina_id')
+      }),
     ])
 
-    const totalAulas = (aulas||[]).length
-    const totalFreqs = (freqs||[]).length
-    const presencas = (freqs||[]).filter((f:any)=>f.status==='presente').length
     const percentual = totalFreqs > 0 ? Math.round((presencas/totalFreqs)*100) : 0
     const totalAlunos = new Set((matriculas||[]).map((m:any)=>m.aluno_id)).size
     const metas = [...new Set((planos||[]).map((p:any)=>p.objetivos).filter(Boolean))].join('; ') ||
@@ -169,7 +186,7 @@ serve(async (req) => {
       cpfResponsavel: cpf_responsavel||'',
     })
 
-    return new Response(bytes,{headers:{
+    return new Response(bytes as unknown as BodyInit,{headers:{
       ...CORS,
       'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'Content-Disposition':`attachment; filename="Relatorio_Execucao_${mes}_${ano}.docx"`,

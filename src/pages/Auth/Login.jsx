@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../services/supabase'
 import { Eye, EyeOff } from 'lucide-react'
-import logoMadeInSertao from '../../assets/logo-madeinsertao.png'
+import logoMadeInSertao from '../../assets/logo-madeinsertao-cor.png'
 
 export default function Login() {
   const { login } = useAuth()
@@ -34,7 +34,7 @@ export default function Login() {
       }
 
       navigate('/dashboard', { replace: true })
-    } catch (err) {
+    } catch {
       setErro('E-mail ou senha incorretos.')
     } finally {
       setLoading(false)
@@ -54,7 +54,7 @@ export default function Login() {
             <img
               src={logoMadeInSertao}
               alt="Logo Made In Sertão"
-              className="w-20 h-20 object-contain mx-auto"
+              className="w-40 h-auto object-contain mx-auto"
             />
           </div>
 
@@ -108,7 +108,7 @@ export default function Login() {
             </div>
 
             {erro && (
-              <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2">
+              <div className="bg-red-100 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2">
                 {erro}
               </div>
             )}
@@ -119,7 +119,7 @@ export default function Login() {
               className="btn-primary w-full py-2.5 flex items-center justify-center gap-2"
             >
               {loading ? (
-                <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
               ) : (
                 'Entrar'
               )}
@@ -129,7 +129,7 @@ export default function Login() {
           <div className="mt-4 text-center">
             <Link
               to="/recuperar-senha"
-              className="text-xs text-mis-texto2 hover:text-amarelo transition-colors"
+              className="text-xs text-mis-texto2 hover:text-amarelo-texto transition-colors"
             >
               Esqueci minha senha
             </Link>
@@ -140,7 +140,7 @@ export default function Login() {
           Responsável?{' '}
           <Link
             to="/matricula"
-            className="text-amarelo hover:underline font-medium"
+            className="text-amarelo-texto hover:underline font-medium"
           >
             Faça a matrícula aqui →
           </Link>

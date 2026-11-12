@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { DialogoProvider } from './components/ui/Dialogos'
 import { AuthProvider } from './contexts/AuthContext'
 import { PeriodoProvider } from './contexts/PeriodoContext'
 import { PrivateRoute, RoleRoute } from './routes/PrivateRoute'
@@ -24,6 +25,7 @@ import DevPanel from './pages/Dev/DevPanel'
 export default function App() {
   return (
     <AuthProvider>
+      <DialogoProvider>
       <PeriodoProvider>
         <BrowserRouter>
           <Routes>
@@ -112,6 +114,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </PeriodoProvider>
+      </DialogoProvider>
     </AuthProvider>
   )
 }

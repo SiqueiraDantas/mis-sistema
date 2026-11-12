@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useDialogo } from '../../components/ui/Dialogos'
 import { supabase } from '../../services/supabase'
 import {
   Users, Plus, RefreshCw, Eye, EyeOff, Lock, Unlock,
@@ -11,12 +12,13 @@ const FN_URL = 'https://rvmucdufiaalckacmlmi.supabase.co/functions/v1/gerenciar-
 
 async function chamarFn(acao, params = {}) {
   const { data: { session } } = await supabase.auth.getSession()
-  const token = session?.access_token || ANON_KEY
+  const token = session?.access_token
+  if (!token) throw new Error('Sua sessão expirou. Entre novamente.')
   const resp = await fetch(FN_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${ANON_KEY}`,
+      'Authorization': `Bearer ${token}`,
       'apikey': ANON_KEY,
     },
     body: JSON.stringify({ acao, ...params }),
@@ -49,7 +51,7 @@ function ModalCriar({ onClose, onCriado }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-md border border-mis-borda shadow-2xl">
         <div className="flex items-center justify-between p-5 border-b border-mis-borda">
           <div className="flex items-center gap-3">
@@ -91,7 +93,7 @@ function ModalCriar({ onClose, onCriado }) {
             <p className="text-xs text-mis-texto2 mt-1">O professor poderá alterar depois.</p>
           </div>
           {erro && (
-            <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
               <AlertCircle size={13}/> {erro}
             </div>
           )}
@@ -132,12 +134,12 @@ function ModalSenha({ professor, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-sm border border-mis-borda shadow-2xl">
         <div className="flex items-center justify-between p-5 border-b border-mis-borda">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amarelo/15 flex items-center justify-center">
-              <KeyRound size={18} className="text-amarelo"/>
+              <KeyRound size={18} className="text-amarelo-texto"/>
             </div>
             <div>
               <h2 className="font-bold text-mis-texto text-sm">Resetar Senha</h2>
@@ -170,7 +172,7 @@ function ModalSenha({ professor, onClose }) {
                 </div>
               </div>
               {erro && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+                <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                   <AlertCircle size={13}/> {erro}
                 </div>
               )}
@@ -211,12 +213,12 @@ function ModalExcluir({ professor, onClose, onExcluido }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-sm border border-mis-borda shadow-2xl">
         <div className="flex items-center justify-between p-5 border-b border-mis-borda">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-900/20 flex items-center justify-center">
-              <Trash2 size={18} className="text-red-400"/>
+            <div className="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center">
+              <Trash2 size={18} className="text-red-700"/>
             </div>
             <div>
               <h2 className="font-bold text-mis-texto text-sm">Excluir Professor</h2>
@@ -230,7 +232,7 @@ function ModalExcluir({ professor, onClose, onExcluido }) {
 
         <div className="p-5 space-y-4">
           <div className="flex items-center gap-3 bg-mis-bg3 rounded-xl p-3 border border-mis-borda">
-            <div className="w-10 h-10 rounded-xl bg-azul/15 text-azul flex items-center justify-center font-black text-sm shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-azul/15 text-azul-dark flex items-center justify-center font-black text-sm shrink-0">
               {professor.nome?.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase() || '?'}
             </div>
             <div className="min-w-0">
@@ -239,13 +241,13 @@ function ModalExcluir({ professor, onClose, onExcluido }) {
             </div>
           </div>
 
-          <div className="flex items-start gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+          <div className="flex items-start gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
             <AlertCircle size={13} className="mt-0.5 shrink-0"/>
             <span>Esta ação irá excluir permanentemente o professor e seu acesso ao sistema. Esta ação não pode ser desfeita.</span>
           </div>
 
           {erro && (
-            <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
               <AlertCircle size={13}/> {erro}
             </div>
           )}
@@ -275,14 +277,14 @@ function CardProfessor({ prof, onResetar, onToggle, onExcluir, loadingToggle }) 
     <div className={`mis-card transition-all ${!prof.ativo ? 'opacity-60' : ''}`}>
       <div className="flex items-center gap-3">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-black text-sm
-          ${prof.ativo ? 'bg-azul/15 text-azul' : 'bg-mis-borda text-mis-texto2'}`}>
+          ${prof.ativo ? 'bg-azul/15 text-azul-dark' : 'bg-mis-borda text-mis-texto2'}`}>
           {iniciais}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <p className="text-sm font-bold text-mis-texto truncate">{prof.nome}</p>
             <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded-md font-bold ${
-              prof.ativo ? 'bg-verde/15 text-verde' : 'bg-red-900/20 text-red-400'
+              prof.ativo ? 'bg-verde/15 text-verde' : 'bg-red-50 text-red-700'
             }`}>
               {prof.ativo ? 'Ativo' : 'Inativo'}
             </span>
@@ -293,20 +295,20 @@ function CardProfessor({ prof, onResetar, onToggle, onExcluir, loadingToggle }) 
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button onClick={() => onResetar(prof)} title="Resetar senha"
-            className="w-8 h-8 rounded-lg hover:bg-amarelo/15 text-mis-texto2 hover:text-amarelo flex items-center justify-center transition-all">
+            className="w-8 h-8 rounded-lg hover:bg-amarelo/15 text-mis-texto2 hover:text-amarelo-texto flex items-center justify-center transition-all">
             <KeyRound size={14}/>
           </button>
           <button onClick={() => onToggle(prof)} disabled={loadingToggle === prof.id}
             title={prof.ativo ? 'Desativar acesso' : 'Ativar acesso'}
             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-              prof.ativo ? 'hover:bg-red-900/20 text-mis-texto2 hover:text-red-400' : 'hover:bg-verde/15 text-mis-texto2 hover:text-verde'
+              prof.ativo ? 'hover:bg-red-50 text-mis-texto2 hover:text-red-700' : 'hover:bg-verde/15 text-mis-texto2 hover:text-verde'
             }`}>
             {loadingToggle === prof.id
               ? <Loader size={14} className="animate-spin"/>
               : prof.ativo ? <Lock size={14}/> : <Unlock size={14}/>}
           </button>
           <button onClick={() => onExcluir(prof)} title="Excluir professor"
-            className="w-8 h-8 rounded-lg hover:bg-red-900/20 text-mis-texto2 hover:text-red-400 flex items-center justify-center transition-all">
+            className="w-8 h-8 rounded-lg hover:bg-red-50 text-mis-texto2 hover:text-red-700 flex items-center justify-center transition-all">
             <Trash2 size={14}/>
           </button>
           <button onClick={() => setExpandido(!expandido)}
@@ -349,6 +351,8 @@ function CardProfessor({ prof, onResetar, onToggle, onExcluir, loadingToggle }) 
 
 // ─── SEÇÃO PRINCIPAL ─────────────────────────────────────────────────────────
 export default function SecaoProfessores() {
+  const { avisar } = useDialogo()
+
   const [professores, setProfessores] = useState([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
@@ -383,7 +387,7 @@ export default function SecaoProfessores() {
       await chamarFn('toggle_ativo', { id: prof.id, ativo: !prof.ativo })
       setProfessores(ps => ps.map(p => p.id === prof.id ? { ...p, ativo: !p.ativo } : p))
     } catch (e) {
-      alert('Erro: ' + e.message)
+      avisar('Erro: ' + e.message, 'erro')
     } finally {
       setLoadingToggle(null)
     }
@@ -398,14 +402,14 @@ export default function SecaoProfessores() {
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <Users size={15} className="text-azul"/>
+          <Users size={15} className="text-azul-dark"/>
           <h2 className="text-sm font-bold text-mis-texto">Professores</h2>
           <span className="badge badge-azul">{professores.length} cadastrados</span>
           {filtrados.filter(p => p.ativo).length > 0 && (
             <span className="badge badge-verde">{filtrados.filter(p => p.ativo).length} ativos</span>
           )}
           {filtrados.filter(p => !p.ativo).length > 0 && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-red-900/20 text-red-400 font-bold">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-bold">
               {filtrados.filter(p => !p.ativo).length} inativos
             </span>
           )}
@@ -429,10 +433,10 @@ export default function SecaoProfessores() {
 
       {loading ? (
         <div className="mis-card flex items-center justify-center py-8">
-          <Loader size={20} className="animate-spin text-amarelo"/>
+          <Loader size={20} className="animate-spin text-amarelo-texto"/>
         </div>
       ) : erro ? (
-        <div className="mis-card flex items-center gap-2 text-red-400 text-sm">
+        <div className="mis-card flex items-center gap-2 text-red-700 text-sm">
           <AlertCircle size={16}/> {erro}
         </div>
       ) : filtrados.length === 0 ? (

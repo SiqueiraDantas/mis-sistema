@@ -8,6 +8,17 @@ export function AuthProvider({ children }) {
   const [perfil,  setPerfil]    = useState(null)
   const [loading, setLoading]   = useState(true)
 
+  async function buscarPerfil(userId) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single()
+
+    if (data) setPerfil(data)
+    setLoading(false)
+  }
+
   useEffect(() => {
     // Verifica sessão ativa ao carregar
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -35,17 +46,6 @@ export function AuthProvider({ children }) {
 
     return () => subscription.unsubscribe()
   }, [])
-
-  async function buscarPerfil(userId) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single()
-
-    if (data) setPerfil(data)
-    setLoading(false)
-  }
 
   async function login(email, senha) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha })
@@ -81,6 +81,7 @@ export function AuthProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth deve ser usado dentro de AuthProvider')

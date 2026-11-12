@@ -47,7 +47,7 @@ export default function AlertasFaltasProfessor() {
   if (resultado.erro) {
     return (
       <div className="mis-card border-amarelo/30" role="status">
-        <p className="text-sm text-amarelo">Não foi possível verificar os alertas de faltas.</p>
+        <p className="text-sm text-amarelo-texto">Não foi possível verificar os alertas de faltas.</p>
         <button onClick={() => setTentativa(valor => valor + 1)} className="btn-secondary mt-3">
           Tentar novamente
         </button>
@@ -60,9 +60,9 @@ export default function AlertasFaltasProfessor() {
   return (
     <section className="mis-card border-amarelo/40 bg-amarelo/10" aria-labelledby="titulo-alertas-faltas" role="status" aria-live="polite">
       <div className="flex items-start gap-3">
-        <TriangleAlert size={22} className="text-amarelo shrink-0 mt-0.5" />
+        <TriangleAlert size={22} className="text-amarelo-texto shrink-0 mt-0.5" />
         <div>
-          <h2 id="titulo-alertas-faltas" className="text-sm font-bold text-amarelo">Atenção: faltas consecutivas</h2>
+          <h2 id="titulo-alertas-faltas" className="text-sm font-bold text-amarelo-texto">Atenção: faltas consecutivas</h2>
           <p className="text-xs text-mis-texto mt-1">
             Alunos das suas turmas com duas ou mais faltas seguidas nas últimas aulas registradas.
           </p>

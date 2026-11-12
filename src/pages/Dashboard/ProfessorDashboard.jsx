@@ -7,8 +7,10 @@ import {
   Edit3, Save, X, Lock, Music, Phone, Mail,
   BookOpen, CheckCircle, Loader, Camera
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL } from '../../config/periodo'
+import { hojeLocalISO } from '../../utils/datas'
 
-const ANO_ATUAL = new Date().getFullYear()
+const ANO_ATUAL = ANO_LETIVO_ATUAL
 
 // ─── TELA DE BLOQUEIO ────────────────────────────────────────────────────────
 function BloqueadoCard({ titulo, descricao, icon: Icon }) {
@@ -97,7 +99,7 @@ function MiniBioCard({ perfil }) {
             {perfil?.foto_url ? (
               <img src={perfil.foto_url} alt="foto" className="w-full h-full rounded-2xl object-cover"/>
             ) : (
-              <span className="text-lg font-black text-amarelo">{iniciais}</span>
+              <span className="text-lg font-black text-amarelo-texto">{iniciais}</span>
             )}
           </div>
         </div>
@@ -117,7 +119,7 @@ function MiniBioCard({ perfil }) {
         <button
           onClick={() => { setEditando(!editando); setErro('') }}
           className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all shrink-0 ${
-            editando ? 'bg-red-900/20 text-red-400 hover:bg-red-900/30' : 'bg-mis-borda/50 text-mis-texto2 hover:text-mis-texto hover:bg-mis-borda'
+            editando ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-mis-borda/50 text-mis-texto2 hover:text-mis-texto hover:bg-mis-borda'
           }`}
         >
           {editando ? <X size={14}/> : <Edit3 size={14}/>}
@@ -133,7 +135,7 @@ function MiniBioCard({ perfil }) {
             {form.mini_curriculo ? (
               <p className="text-xs text-mis-texto leading-relaxed">{form.mini_curriculo}</p>
             ) : (
-              <button onClick={() => setEditando(true)} className="text-xs text-amarelo hover:underline flex items-center gap-1">
+              <button onClick={() => setEditando(true)} className="text-xs text-amarelo-texto hover:underline flex items-center gap-1">
                 <Edit3 size={11}/> Adicionar mini currículo
               </button>
             )}
@@ -149,7 +151,7 @@ function MiniBioCard({ perfil }) {
               )}
               {form.email_contato && (
                 <span className="flex items-center gap-1 text-xs text-mis-texto2">
-                  <Mail size={11} className="text-azul"/> {form.email_contato}
+                  <Mail size={11} className="text-azul-dark"/> {form.email_contato}
                 </span>
               )}
             </div>
@@ -200,7 +202,7 @@ function MiniBioCard({ perfil }) {
           </div>
 
           {erro && (
-            <p className="text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">{erro}</p>
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{erro}</p>
           )}
 
           <button onClick={salvar} disabled={loading}
@@ -215,7 +217,7 @@ function MiniBioCard({ perfil }) {
 
 // ─── PROFESSOR DASHBOARD ──────────────────────────────────────────────────────
 export default function ProfessorDashboard() {
-  const { perfil, isDiretor } = useAuth()
+  const { perfil } = useAuth()
   const [stats, setStats] = useState({ turmas: 0, alunos: 0, frequencias: 0, aulas: 0 })
   const [loading, setLoading] = useState(true)
   const [proximasAulas, setProximasAulas] = useState([])
@@ -223,7 +225,7 @@ export default function ProfessorDashboard() {
   useEffect(() => {
     if (!perfil?.id) return
     async function loadData() {
-      const hoje = new Date().toISOString().split('T')[0]
+      const hoje = hojeLocalISO()
 
       const [
         { data: turmasData },
@@ -274,7 +276,7 @@ export default function ProfessorDashboard() {
   }, [perfil?.id])
 
   const fmtDate = (d) => {
-    const [y, m, dd] = d.split('-')
+    const [, m, dd] = d.split('-')
     return `${dd}/${m}`
   }
   const diaSemana = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' })
@@ -303,9 +305,9 @@ export default function ProfessorDashboard() {
           {/* KPI Cards */}
           <div className="grid grid-cols-2 gap-3">
             {[
-              { icon: GraduationCap, label: 'Minhas Turmas',   valor: loading ? '…' : stats.turmas,      cor: 'text-azul',    bg: 'bg-azul/10' },
+              { icon: GraduationCap, label: 'Minhas Turmas',   valor: loading ? '…' : stats.turmas,      cor: 'text-azul-dark',    bg: 'bg-azul/10' },
               { icon: Users,         label: 'Alunos',          valor: loading ? '…' : stats.alunos,      cor: 'text-verde',   bg: 'bg-verde/10' },
-              { icon: ClipboardList, label: 'Presenças (ano)', valor: loading ? '…' : stats.frequencias, cor: 'text-amarelo', bg: 'bg-amarelo/10' },
+              { icon: ClipboardList, label: 'Presenças (ano)', valor: loading ? '…' : stats.frequencias, cor: 'text-amarelo-texto', bg: 'bg-amarelo/10' },
               { icon: BookOpen,      label: 'Próx. aulas reg.', valor: loading ? '…' : stats.aulas,      cor: 'text-marrom',  bg: 'bg-marrom/10' },
             ].map((c, i) => (
               <div key={i} className="mis-card flex items-center gap-3">
@@ -325,7 +327,7 @@ export default function ProfessorDashboard() {
             <p className="text-xs font-bold text-mis-texto uppercase tracking-wide mb-3">Próximas Aulas Registradas</p>
             {loading ? (
               <div className="flex items-center justify-center py-4">
-                <Loader size={16} className="animate-spin text-amarelo"/>
+                <Loader size={16} className="animate-spin text-amarelo-texto"/>
               </div>
             ) : proximasAulas.length === 0 ? (
               <p className="text-xs text-mis-texto2 text-center py-3">Nenhuma aula futura registrada ainda.</p>
@@ -334,7 +336,7 @@ export default function ProfessorDashboard() {
                 {proximasAulas.map((aula) => (
                   <div key={aula.id} className="flex items-center gap-3 bg-mis-bg3 rounded-xl px-3 py-2 border border-mis-borda">
                     <div className="text-center shrink-0 w-10">
-                      <p className="text-xs font-black text-amarelo">{fmtDate(aula.data_aula)}</p>
+                      <p className="text-xs font-black text-amarelo-texto">{fmtDate(aula.data_aula)}</p>
                       <p className="text-xs text-mis-texto2 capitalize">{diaSemana(aula.data_aula)}</p>
                     </div>
                     <div className="flex-1 min-w-0">

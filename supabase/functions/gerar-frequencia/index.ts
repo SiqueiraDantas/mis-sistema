@@ -1,10 +1,5 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { autenticar, corsHeaders, jsonResponse, podeAcessarTurma } from '../_shared/auth.ts'
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
 
 const MESES = [
   'Janeiro',
@@ -1144,8 +1139,10 @@ function crc32(
   ) >>> 0
 }
 
-serve(
+Deno.serve(
   async req => {
+    const CORS = corsHeaders(req)
+
     if (
       req.method ===
       'OPTIONS'
@@ -1158,6 +1155,9 @@ serve(
         }
       )
     }
+
+    const auth = await autenticar(req, ['professor', 'diretor', 'dev'])
+    if (!auth.ok) return auth.response
 
     try {
       const {
@@ -1193,16 +1193,11 @@ serve(
         )
       }
 
-      const sb =
-        createClient(
-          Deno.env.get(
-            'SUPABASE_URL'
-          )!,
+      if (!(await podeAcessarTurma(auth, turma_id))) {
+        return jsonResponse(req, { erro: 'Sem permissão para esta turma.' }, 403)
+      }
 
-          Deno.env.get(
-            'SUPABASE_SERVICE_ROLE_KEY'
-          )!
-        )
+      const sb = auth.admin
 
       const m1 =
         data_inicio
@@ -1589,7 +1584,7 @@ serve(
         })
 
       return new Response(
-        bytes,
+        bytes as unknown as BodyInit,
         {
           headers: {
             ...CORS,

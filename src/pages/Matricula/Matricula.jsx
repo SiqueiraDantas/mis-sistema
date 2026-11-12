@@ -11,6 +11,7 @@ import {
   Users,
   CalendarDays,
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL, PERIODO_ATUAL } from '../../config/periodo'
 
 const OFICINAS = [
   'Flauta Doce',
@@ -103,8 +104,8 @@ const DIAS_NASCIMENTO = Array.from(
   (_, i) => i + 1
 )
 
-const ANO_ATUAL = new Date().getFullYear()
-const PERIODO_LETIVO = '2026.2'
+const ANO_ATUAL = ANO_LETIVO_ATUAL
+const PERIODO_LETIVO = PERIODO_ATUAL
 const VERSAO_TERMO_IMAGEM = '2026.2-v1'
 
 function somenteDigitos(valor = '') {
@@ -276,7 +277,7 @@ function StepIndicator({ step, total }) {
                   i + 1 < step
                     ? 'bg-verde text-white'
                     : i + 1 === step
-                      ? 'bg-amarelo text-black'
+                      ? 'bg-amarelo text-white'
                       : 'bg-mis-bg3 text-mis-texto2 border border-mis-borda'
                 }
               `}
@@ -312,7 +313,7 @@ function Label({
       {children}
 
       {required && (
-        <span className="text-amarelo">
+        <span className="text-amarelo-texto">
           {' '}*
         </span>
       )}
@@ -344,7 +345,7 @@ function Input({
       />
 
       {error && (
-        <p className="text-red-400 text-xs mt-1">
+        <p className="text-red-700 text-xs mt-1">
           {error}
         </p>
       )}
@@ -379,7 +380,7 @@ function Select({
       </select>
 
       {error && (
-        <p className="text-red-400 text-xs mt-1">
+        <p className="text-red-700 text-xs mt-1">
           {error}
         </p>
       )}
@@ -832,310 +833,110 @@ export default function Matricula() {
         )
       }
 
+      // Grava aluno + responsável + oficinas de uma vez só no banco
+      // (se algo falhar, nada fica salvo pela metade).
       const {
-        data: cadastrosExistentes,
-        error: errVerificacaoCpf,
-      } = await supabase
-        .from('alunos')
-        .select('id')
-        .eq(
-          'cpf',
-          cpfNormalizado
-        )
-        .eq(
-          'periodo_letivo',
-          PERIODO_LETIVO
-        )
-        .limit(1)
+        data: resultadoMatricula,
+        error: errMatricula,
+      } = await supabase.rpc(
+        'registrar_matricula_publica',
+        {
+          p_aluno: {
+            tipo:
+              form.tipo_matricula,
 
-      if (
-        errVerificacaoCpf
-      ) {
-        throw errVerificacaoCpf
-      }
+            nome:
+              form.nome.trim(),
 
-      if (
-        cadastrosExistentes &&
-        cadastrosExistentes.length > 0
-      ) {
-        throw new Error(
-          `Já existe uma matrícula ou rematrícula para este CPF no período ${PERIODO_LETIVO}.`
-        )
-      }
+            cpf:
+              cpfNormalizado,
 
-      const numMatricula =
-        `${ANO_ATUAL}-${
-          form.tipo_matricula ===
-          'rematricula'
-            ? 'B'
-            : 'A'
-        }-MAD-${
-          Date.now()
-            .toString()
-            .slice(-6)
-        }`
+            telefone:
+              telefoneAlunoNormalizado,
 
-      const {
-        error: errAluno,
-      } = await supabase
-        .from('alunos')
-        .insert({
-          numero_matricula:
-            numMatricula,
+            idade,
 
-          tipo:
-            form.tipo_matricula,
+            data_nascimento:
+              dataNascimento,
 
-          nome:
-            form.nome.trim(),
+            sexo:
+              form.sexo ===
+              'Masculino'
+                ? 'M'
+                : form.sexo ===
+                  'Feminino'
+                  ? 'F'
+                  : 'O',
 
-          cpf:
-            cpfNormalizado,
+            raca:
+              form.raca,
 
-          telefone:
-            telefoneAlunoNormalizado,
+            religiao:
+              form.religiao ||
+              null,
 
-          idade,
+            bairro:
+              form.bairro,
 
-          data_nascimento:
-            dataNascimento,
+            rede_ensino:
+              form.rede_ensino,
 
-          sexo:
-            form.sexo ===
-            'Masculino'
-              ? 'M'
-              : form.sexo ===
-                'Feminino'
-                ? 'F'
-                : 'O',
+            escola_origem:
+              form.escola,
 
-          raca:
-            form.raca,
+            programa_social:
+              programasSociaisNormalizados,
 
-          religiao:
-            form.religiao ||
-            null,
+            integrantes_familia:
+              form.integrantes_familia
+                ? Number(
+                    form.integrantes_familia
+                  )
+                : null,
 
-          bairro:
-            form.bairro,
+            pcd:
+              form.pcd === 'sim',
 
-          rede_ensino:
-            form.rede_ensino,
+            aceite_uso_imagem:
+              true,
 
-          escola_origem:
-            form.escola,
+            versao_termo_imagem:
+              VERSAO_TERMO_IMAGEM,
+          },
 
-          programa_social:
-            programasSociaisNormalizados,
+          p_responsavel: {
+            nome:
+              form.resp_nome.trim(),
 
-          integrantes_familia:
-            form.integrantes_familia
-              ? Number(
-                  form.integrantes_familia
-                )
-              : null,
+            telefone:
+              telefoneResponsavelNormalizado,
 
-          pcd:
-            form.pcd === 'sim',
+            email:
+              emailResponsavelNormalizado,
 
-          status:
-            'ativo',
+            no_grupo_whatsapp:
+              form.responsavel_no_grupo_whatsapp ===
+              'sim',
+          },
 
-          ano_letivo:
-            ANO_ATUAL,
+          p_oficinas:
+            oficinasSelecionadas,
 
-          periodo_letivo:
+          p_periodo:
             PERIODO_LETIVO,
-
-          aceite_uso_imagem:
-            true,
-
-          aceite_uso_imagem_em:
-            new Date()
-              .toISOString(),
-
-          versao_termo_imagem:
-            VERSAO_TERMO_IMAGEM,
-        })
-
-      if (errAluno) {
-        throw errAluno
-      }
-
-      const {
-        data: alunoBuscado,
-        error: errBuscaAluno,
-      } = await supabase
-        .from('alunos')
-        .select(
-          'id, numero_matricula'
-        )
-        .eq(
-          'numero_matricula',
-          numMatricula
-        )
-        .limit(1)
-        .single()
-
-      if (errBuscaAluno) {
-        throw errBuscaAluno
-      }
-
-      const {
-        error: errResponsavel,
-      } = await supabase
-        .from('responsaveis')
-        .insert({
-          aluno_id:
-            alunoBuscado.id,
-
-          nome:
-            form.resp_nome.trim(),
-
-          telefone:
-            telefoneResponsavelNormalizado,
-
-          email:
-            emailResponsavelNormalizado,
-
-          no_grupo_whatsapp:
-            form.responsavel_no_grupo_whatsapp ===
-            'sim',
-
-          whatsapp_status:
-            'pendente',
-        })
-
-      if (errResponsavel) {
-        throw errResponsavel
-      }
-
-      const {
-        data: oficinasDB,
-        error: errBuscaOficinas,
-      } = await supabase
-        .from('oficinas')
-        .select('id, nome')
-        .in(
-          'nome',
-          oficinasSelecionadas
-        )
-
-      if (errBuscaOficinas) {
-        throw errBuscaOficinas
-      }
-
-      if (
-        !oficinasDB ||
-        oficinasDB.length === 0
-      ) {
-        throw new Error(
-          'Nenhuma oficina selecionada foi encontrada no banco.'
-        )
-      }
-
-      if (
-        oficinasDB.length !==
-        oficinasSelecionadas.length
-      ) {
-        const nomesEncontrados =
-          oficinasDB.map(
-            o => o.nome
-          )
-
-        const nomesFaltando =
-          oficinasSelecionadas.filter(
-            nome =>
-              !nomesEncontrados
-                .includes(nome)
-          )
-
-        throw new Error(
-          `Algumas oficinas não foram encontradas: ${nomesFaltando.join(', ')}`
-        )
-      }
-
-      const payloadOficinas =
-        oficinasDB.map(
-          oficina => ({
-            aluno_id:
-              alunoBuscado.id,
-
-            oficina_id:
-              oficina.id,
-
-            ano_letivo:
-              ANO_ATUAL,
-
-            periodo_letivo:
-              PERIODO_LETIVO,
-          })
-        )
-
-      const {
-        data:
-          matriculasExistentes,
-        error:
-          errBuscaMatriculas,
-      } = await supabase
-        .from(
-          'matriculas_oficinas'
-        )
-        .select('oficina_id')
-        .eq(
-          'aluno_id',
-          alunoBuscado.id
-        )
-        .eq(
-          'ano_letivo',
-          ANO_ATUAL
-        )
-        .eq(
-          'periodo_letivo',
-          PERIODO_LETIVO
-        )
-
-      if (
-        errBuscaMatriculas
-      ) {
-        throw errBuscaMatriculas
-      }
-
-      const idsJaMatriculados =
-        (
-          matriculasExistentes ||
-          []
-        ).map(
-          matricula =>
-            matricula.oficina_id
-        )
-
-      const novasOficinas =
-        payloadOficinas.filter(
-          matricula =>
-            !idsJaMatriculados
-              .includes(
-                matricula.oficina_id
-              )
-        )
-
-      if (
-        novasOficinas.length > 0
-      ) {
-        const {
-          error:
-            errMatriculas,
-        } = await supabase
-          .from(
-            'matriculas_oficinas'
-          )
-          .insert(
-            novasOficinas
-          )
-
-        if (errMatriculas) {
-          throw errMatriculas
         }
+      )
+
+      if (errMatricula) {
+        throw errMatricula
+      }
+
+      const alunoBuscado = {
+        id:
+          resultadoMatricula?.aluno_id,
+
+        numero_matricula:
+          resultadoMatricula?.numero_matricula,
       }
 
       const {
@@ -1201,7 +1002,7 @@ export default function Matricula() {
           <div className="inline-flex items-center justify-center w-20 h-20 bg-verde/20 border border-verde/30 rounded-full mb-6">
             <Check
               size={40}
-              className="text-verde-light"
+              className="text-verde"
             />
           </div>
 
@@ -1222,7 +1023,7 @@ export default function Matricula() {
               Número de Matrícula
             </p>
 
-            <p className="text-2xl font-black text-amarelo font-mono">
+            <p className="text-2xl font-black text-amarelo-texto font-mono">
               {numeroMatricula}
             </p>
 
@@ -1262,7 +1063,7 @@ export default function Matricula() {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-amarelo rounded-2xl mb-4">
             <Music
               size={28}
-              className="text-black"
+              className="text-white"
             />
           </div>
 
@@ -1285,7 +1086,7 @@ export default function Matricula() {
 
             <div className="mis-card">
               <h2 className="section-title mb-4 flex items-center gap-2">
-                <span className="w-6 h-6 bg-amarelo/20 text-amarelo rounded flex items-center justify-center">
+                <span className="w-6 h-6 bg-amarelo/20 text-amarelo-texto rounded flex items-center justify-center">
                   <User size={14} />
                 </span>
 
@@ -1313,12 +1114,12 @@ export default function Matricula() {
                   <div className="flex items-center gap-2 mb-2">
                     <CalendarDays
                       size={16}
-                      className="text-amarelo"
+                      className="text-amarelo-texto"
                     />
 
                     <span className="text-xs font-semibold uppercase tracking-widest text-mis-texto2">
                       Data de nascimento
-                      <span className="text-amarelo">
+                      <span className="text-amarelo-texto">
                         {' '}*
                       </span>
                     </span>
@@ -1443,7 +1244,7 @@ export default function Matricula() {
                   </div>
 
                   {erros.data_nascimento && (
-                    <p className="text-red-400 text-xs mt-2">
+                    <p className="text-red-700 text-xs mt-2">
                       {erros.data_nascimento}
                     </p>
                   )}
@@ -1459,8 +1260,8 @@ export default function Matricula() {
                           className={`text-xs font-bold ${
                             idadeCalculada >= 8 &&
                             idadeCalculada <= 18
-                              ? 'text-amarelo'
-                              : 'text-red-400'
+                              ? 'text-amarelo-texto'
+                              : 'text-red-700'
                           }`}
                         >
                           {idadeCalculada} anos
@@ -1507,7 +1308,7 @@ export default function Matricula() {
 
             <div className="mis-card">
               <h2 className="section-title mb-1 flex items-center gap-2">
-                <span className="w-6 h-6 bg-amarelo/20 text-amarelo rounded flex items-center justify-center">
+                <span className="w-6 h-6 bg-amarelo/20 text-amarelo-texto rounded flex items-center justify-center">
                   <Guitar size={14} />
                 </span>
 
@@ -1536,7 +1337,7 @@ export default function Matricula() {
                           form.oficinas.includes(
                             oficina
                           )
-                            ? 'bg-amarelo/15 border-amarelo text-amarelo'
+                            ? 'bg-amarelo/15 border-amarelo text-amarelo-texto'
                             : 'bg-mis-bg3 border-mis-borda text-mis-texto2 hover:border-amarelo/50'
                         }
                       `}
@@ -1555,7 +1356,7 @@ export default function Matricula() {
                         ) && (
                           <Check
                             size={10}
-                            className="text-black"
+                            className="text-white"
                           />
                         )}
                       </div>
@@ -1567,7 +1368,7 @@ export default function Matricula() {
               </div>
 
               {erros.oficinas && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="text-red-700 text-xs mt-2">
                   {erros.oficinas}
                 </p>
               )}
@@ -1779,7 +1580,7 @@ export default function Matricula() {
                           className={`flex-1 py-2.5 rounded-lg text-sm font-semibold border transition-all ${
                             form.pcd ===
                             valor
-                              ? 'bg-amarelo/15 border-amarelo text-amarelo'
+                              ? 'bg-amarelo/15 border-amarelo text-amarelo-texto'
                               : 'bg-mis-bg3 border-mis-borda text-mis-texto2'
                           }`}
                         >
@@ -1802,7 +1603,7 @@ export default function Matricula() {
 
             <div className="mis-card">
               <h2 className="section-title mb-4 flex items-center gap-2">
-                <span className="w-6 h-6 bg-azul/20 text-azul rounded flex items-center justify-center">
+                <span className="w-6 h-6 bg-azul/20 text-azul-dark rounded flex items-center justify-center">
                   <Users size={14} />
                 </span>
 
@@ -1912,7 +1713,7 @@ export default function Matricula() {
                               form.programas_sociais.includes(
                                 programa
                               )
-                                ? 'bg-azul/15 border-azul text-azul-light'
+                                ? 'bg-azul/15 border-azul text-azul-dark'
                                 : 'bg-mis-bg3 border-mis-borda text-mis-texto2 hover:border-azul/50'
                             }
                           `}
@@ -2065,7 +1866,7 @@ export default function Matricula() {
               <h3 className="text-sm font-bold text-mis-texto mb-2 flex items-center gap-2">
                 <Users
                   size={16}
-                  className="text-azul"
+                  className="text-azul-dark"
                 />
 
                 Grupo de responsáveis
@@ -2101,7 +1902,7 @@ export default function Matricula() {
                       className={`py-2.5 rounded-lg text-sm font-semibold border transition-all ${
                         form.responsavel_no_grupo_whatsapp ===
                         opcao.valor
-                          ? 'bg-azul/15 border-azul text-azul-light'
+                          ? 'bg-azul/15 border-azul text-azul-dark'
                           : 'bg-mis-bg3 border-mis-borda text-mis-texto2'
                       }`}
                     >
@@ -2112,7 +1913,7 @@ export default function Matricula() {
               </div>
 
               {erros.responsavel_no_grupo_whatsapp && (
-                <p className="text-red-400 text-xs mt-2">
+                <p className="text-red-700 text-xs mt-2">
                   {erros.responsavel_no_grupo_whatsapp}
                 </p>
               )}
@@ -2123,7 +1924,7 @@ export default function Matricula() {
               <h3 className="text-sm font-bold text-mis-texto mb-3 flex items-center gap-2">
                 <AlertCircle
                   size={16}
-                  className="text-amarelo"
+                  className="text-amarelo-texto"
                 />
 
                 Termo de Uso de Imagem
@@ -2179,7 +1980,7 @@ export default function Matricula() {
             </div>
 
             {erroGeral && (
-              <div className="bg-red-900/30 border border-red-800 text-red-400 text-sm rounded-lg px-4 py-3 flex items-center gap-2">
+              <div className="bg-red-100 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 flex items-center gap-2">
                 <AlertCircle
                   size={16}
                 />
@@ -2222,7 +2023,7 @@ export default function Matricula() {
             >
               {loading
                 ? (
-                  <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
                 )
                 : 'Enviar Matrícula'
               }

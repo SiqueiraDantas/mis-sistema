@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { usePeriodo } from '../../contexts/PeriodoContext'
+import { usePeriodo, PERIODO_ATUAL } from '../../contexts/PeriodoContext'
 import logoMadeInSertao from '../../assets/logo-madeinsertao.png'
 import {
   LayoutDashboard,
@@ -121,20 +121,20 @@ export default function Layout() {
     <div className="flex min-h-screen bg-mis-bg">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/60 z-20 md:hidden"
+          className="fixed inset-0 bg-mis-sombra/50 z-20 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
         className={`
-          fixed top-0 left-0 h-full w-60 bg-mis-bg2 border-r border-mis-borda z-30
+          fixed top-0 left-0 h-full w-60 bg-sertao border-r border-sertao-borda z-30
           flex flex-col transition-transform duration-200
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-          md:translate-x-0 md:static md:z-auto
+          md:translate-x-0 md:sticky md:top-0 md:h-screen md:z-auto
         `}
       >
-        <div className="p-5 border-b border-mis-borda">
+        <div className="p-5 border-b border-sertao-borda">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 bg-amarelo rounded-md flex items-center justify-center p-2 overflow-hidden">
               <img
@@ -145,11 +145,11 @@ export default function Layout() {
             </div>
 
             <div>
-              <p className="text-xs font-bold text-mis-texto leading-tight">
+              <p className="text-xs font-bold text-sertao-claro leading-tight">
                 Made In Sertão
               </p>
 
-              <p className="text-xs text-mis-texto2">
+              <p className="text-xs text-sertao-suave">
                 Escola de Música
               </p>
             </div>
@@ -176,20 +176,20 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-mis-borda">
-          <div className="mis-card p-3 mb-2">
-            <p className="text-xs font-semibold text-mis-texto truncate">
+        <div className="p-3 border-t border-sertao-borda">
+          <div className="bg-white border border-sertao-borda rounded-xl2 p-3 mb-2">
+            <p className="text-xs font-semibold text-sertao-claro truncate">
               {perfil?.nome || 'Usuário'}
             </p>
 
-            <span className={`badge mt-1 ${badge.classe}`}>
+            <span className="badge mt-1 bg-amarelo text-white">
               {badge.label}
             </span>
           </div>
 
           <button
             onClick={handleLogout}
-            className="sidebar-item w-full text-red-400 hover:text-red-300 hover:bg-red-900/20"
+            className="sidebar-item w-full !text-red-700 hover:!bg-red-50"
           >
             <LogOut size={16} />
             <span>Sair</span>
@@ -223,7 +223,7 @@ export default function Layout() {
                 size={15}
                 className={
                   somenteLeitura
-                    ? 'text-amarelo'
+                    ? 'text-amarelo-texto'
                     : 'text-mis-texto2'
                 }
               />
@@ -248,7 +248,7 @@ export default function Layout() {
                       className="bg-mis-bg2 text-mis-texto"
                     >
                       {periodo}
-                      {periodo === '2026.2'
+                      {periodo === PERIODO_ATUAL
                         ? ' — Atual'
                         : ' — Histórico'}
                     </option>

@@ -170,7 +170,7 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
   const fmtDate = d => d ? d.split('-').reverse().join('/') : ''
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-mis-borda shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-mis-borda">
@@ -185,11 +185,11 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${step === 1 ? 'bg-amarelo text-black' : 'bg-verde/20 text-verde'}`}>
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${step === 1 ? 'bg-amarelo text-white' : 'bg-verde/20 text-verde'}`}>
                 {step > 1 ? <CheckCircle size={12}/> : '1'}
               </span>
               <div className="w-8 h-px bg-mis-borda"/>
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${step === 2 ? 'bg-amarelo text-black' : 'bg-mis-borda text-mis-texto2'}`}>2</span>
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${step === 2 ? 'bg-amarelo text-white' : 'bg-mis-borda text-mis-texto2'}`}>2</span>
             </div>
             <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-mis-borda/50 flex items-center justify-center text-mis-texto2"><X size={16}/></button>
           </div>
@@ -258,7 +258,7 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
                   placeholder="Deixe em branco para gerar automaticamente com base nos dados do sistema..."/>
               </div>
 
-              {erro && <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2"><AlertCircle size={13}/> {erro}</div>}
+              {erro && <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"><AlertCircle size={13}/> {erro}</div>}
             </div>
           )}
 
@@ -272,9 +272,9 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
 
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: 'Aulas', valor: preview.totalAulas, cor: 'text-amarelo', bg: 'bg-amarelo/10' },
-                  { label: 'Alunos', valor: preview.totalAlunos, cor: 'text-azul', bg: 'bg-azul/10' },
-                  { label: 'Frequência', valor: `${preview.percentual}%`, cor: preview.percentual >= 75 ? 'text-verde' : 'text-red-400', bg: preview.percentual >= 75 ? 'bg-verde/10' : 'bg-red-900/20' },
+                  { label: 'Aulas', valor: preview.totalAulas, cor: 'text-amarelo-texto', bg: 'bg-amarelo/10' },
+                  { label: 'Alunos', valor: preview.totalAlunos, cor: 'text-azul-dark', bg: 'bg-azul/10' },
+                  { label: 'Frequência', valor: `${preview.percentual}%`, cor: preview.percentual >= 75 ? 'text-verde' : 'text-red-700', bg: preview.percentual >= 75 ? 'bg-verde/10' : 'bg-red-50' },
                 ].map((s, i) => (
                   <div key={i} className={`${s.bg} rounded-xl p-3 border border-mis-borda text-center`}>
                     <p className={`text-lg font-black ${s.cor}`}>{s.valor}</p>
@@ -288,8 +288,8 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
                   <p className="text-sm font-black text-verde">{preview.presencas}</p>
                   <p className="text-xs text-mis-texto2">Presenças</p>
                 </div>
-                <div className="bg-red-900/20 rounded-xl p-2.5 border border-mis-borda text-center">
-                  <p className="text-sm font-black text-red-400">{preview.faltas}</p>
+                <div className="bg-red-50 rounded-xl p-2.5 border border-mis-borda text-center">
+                  <p className="text-sm font-black text-red-700">{preview.faltas}</p>
                   <p className="text-xs text-mis-texto2">Faltas</p>
                 </div>
               </div>
@@ -307,7 +307,7 @@ function ModalRelatorio({ onClose, periodoLetivo }) {
                 </div>
               )}
 
-              {erro && <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2"><AlertCircle size={13}/> {erro}</div>}
+              {erro && <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"><AlertCircle size={13}/> {erro}</div>}
             </div>
           )}
         </div>
@@ -357,7 +357,7 @@ export default function Relatorios() {
 
   const [kpis, setKpis] = useState({ totalAlunos: 0, totalAulas: 0, mediaFreq: 0, oficinasAtivas: 0 })
   const [freqPorOficina, setFreqPorOficina] = useState([])
-  const [aulasPorMes, setAulasPorMes] = useState([])
+  const [, setAulasPorMes] = useState([])
   const [rankingAlunos, setRankingAlunos] = useState([])
   const [aulasVsMeta, setAulasVsMeta] = useState([])
 
@@ -473,7 +473,6 @@ export default function Relatorios() {
         const porAluno = {}
         for (const f of (freqs || [])) {
           if (!porAluno[f.aluno_id]) {
-            const mat = (matriculas || []).find(m => m.aluno_id === f.aluno_id)
             porAluno[f.aluno_id] = { nome: f.aluno_id, presencas: 0, total: 0 }
           }
           porAluno[f.aluno_id].total++
@@ -513,11 +512,11 @@ export default function Relatorios() {
     load()
   }, [periodoLetivo, anoPeriodo])
 
-  const CORES = ['#F59E0B', '#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#EC4899']
+  const CORES = ['#E8730C', '#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#EC4899']
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <Loader size={28} className="animate-spin text-amarelo"/>
+      <Loader size={28} className="animate-spin text-amarelo-texto"/>
     </div>
   )
 
@@ -539,9 +538,9 @@ export default function Relatorios() {
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { icon: Users,     label: 'Total de Alunos',  valor: kpis.totalAlunos,   cor: 'text-azul',    bg: 'bg-azul/10' },
-          { icon: BookOpen,  label: 'Aulas Realizadas', valor: kpis.totalAulas,    cor: 'text-amarelo', bg: 'bg-amarelo/10' },
-          { icon: Activity,  label: 'Média Frequência', valor: `${kpis.mediaFreq}%`, cor: kpis.mediaFreq >= 75 ? 'text-verde' : 'text-red-400', bg: kpis.mediaFreq >= 75 ? 'bg-verde/10' : 'bg-red-900/20' },
+          { icon: Users,     label: 'Total de Alunos',  valor: kpis.totalAlunos,   cor: 'text-azul-dark',    bg: 'bg-azul/10' },
+          { icon: BookOpen,  label: 'Aulas Realizadas', valor: kpis.totalAulas,    cor: 'text-amarelo-texto', bg: 'bg-amarelo/10' },
+          { icon: Activity,  label: 'Média Frequência', valor: `${kpis.mediaFreq}%`, cor: kpis.mediaFreq >= 75 ? 'text-verde' : 'text-red-700', bg: kpis.mediaFreq >= 75 ? 'bg-verde/10' : 'bg-red-50' },
           { icon: BarChart2, label: 'Oficinas Ativas',  valor: kpis.oficinasAtivas, cor: 'text-marrom', bg: 'bg-marrom/10' },
         ].map((k, i) => (
           <div key={i} className={`mis-card flex flex-col gap-2 border-l-2 ${i===0?'border-azul':i===1?'border-amarelo':i===2?kpis.mediaFreq>=75?'border-verde':'border-red-500':'border-marrom'}`}>
@@ -568,8 +567,8 @@ export default function Relatorios() {
           ) : (
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={freqPorOficina} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <XAxis dataKey="nome" tick={{ fill: '#9CA3AF', fontSize: 11 }} axisLine={false} tickLine={false}/>
-                <YAxis domain={[0, 100]} tick={{ fill: '#9CA3AF', fontSize: 11 }} axisLine={false} tickLine={false}/>
+                <XAxis dataKey="nome" tick={{ fill: '#4B5E73', fontSize: 11 }} axisLine={false} tickLine={false}/>
+                <YAxis domain={[0, 100]} tick={{ fill: '#4B5E73', fontSize: 11 }} axisLine={false} tickLine={false}/>
                 <Tooltip content={<CustomTooltip/>}/>
                 <Bar dataKey="Frequência" radius={[4, 4, 0, 0]}>
                   {freqPorOficina.map((_, i) => (
@@ -584,16 +583,16 @@ export default function Relatorios() {
         {/* Aulas Dadas vs Meta */}
         <div className="mis-card">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp size={16} className="text-amarelo"/>
+            <TrendingUp size={16} className="text-amarelo-texto"/>
             <h3 className="text-sm font-bold text-mis-texto">Aulas Dadas vs Meta Mensal</h3>
           </div>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={aulasVsMeta} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-              <XAxis dataKey="mes" tick={{ fill: '#9CA3AF', fontSize: 11 }} axisLine={false} tickLine={false}/>
-              <YAxis tick={{ fill: '#9CA3AF', fontSize: 11 }} axisLine={false} tickLine={false}/>
+              <XAxis dataKey="mes" tick={{ fill: '#4B5E73', fontSize: 11 }} axisLine={false} tickLine={false}/>
+              <YAxis tick={{ fill: '#4B5E73', fontSize: 11 }} axisLine={false} tickLine={false}/>
               <Tooltip content={<CustomTooltip/>}/>
-              <Bar dataKey="Meta" fill="#374151" radius={[4, 4, 0, 0]}/>
-              <Bar dataKey="Dadas" fill="#F59E0B" radius={[4, 4, 0, 0]}/>
+              <Bar dataKey="Meta" fill="#BFD8F0" radius={[4, 4, 0, 0]}/>
+              <Bar dataKey="Dadas" fill="#E8730C" radius={[4, 4, 0, 0]}/>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -603,7 +602,7 @@ export default function Relatorios() {
       <div className="mis-card">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Award size={16} className="text-amarelo"/>
+            <Award size={16} className="text-amarelo-texto"/>
             <h3 className="text-sm font-bold text-mis-texto">Ranking de Presença dos Alunos</h3>
           </div>
           <span className="text-xs text-mis-texto2">{rankingAlunos.length} alunos</span>
@@ -618,7 +617,7 @@ export default function Relatorios() {
                 <div key={i} className="flex items-center gap-3">
                   {/* Posição */}
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
-                    i === 0 ? 'bg-amarelo text-black' :
+                    i === 0 ? 'bg-amarelo text-white' :
                     i === 1 ? 'bg-mis-texto2/30 text-mis-texto' :
                     i === 2 ? 'bg-marrom/30 text-marrom' :
                     'bg-mis-bg3 text-mis-texto2'
@@ -639,7 +638,7 @@ export default function Relatorios() {
                   </div>
 
                   {/* % */}
-                  <span className={`text-xs font-bold w-10 text-right ${aluno.pct >= 75 ? 'text-verde' : aluno.pct >= 50 ? 'text-amarelo' : 'text-red-400'}`}>
+                  <span className={`text-xs font-bold w-10 text-right ${aluno.pct >= 75 ? 'text-verde' : aluno.pct >= 50 ? 'text-amarelo-texto' : 'text-red-700'}`}>
                     {aluno.pct}%
                   </span>
                 </div>
@@ -649,7 +648,7 @@ export default function Relatorios() {
             {rankingAlunos.length > 5 && (
               <button
                 onClick={() => setRankingExpandido(!rankingExpandido)}
-                className="w-full mt-3 flex items-center justify-center gap-1 text-xs text-mis-texto2 hover:text-amarelo transition-colors py-1"
+                className="w-full mt-3 flex items-center justify-center gap-1 text-xs text-mis-texto2 hover:text-amarelo-texto transition-colors py-1"
               >
                 {rankingExpandido ? <><ChevronUp size={13}/> Mostrar menos</> : <><ChevronDown size={13}/> Ver todos ({rankingAlunos.length})</>}
               </button>

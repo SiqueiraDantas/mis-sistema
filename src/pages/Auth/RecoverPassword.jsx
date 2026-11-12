@@ -30,7 +30,7 @@ export default function RecoverPassword() {
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14
                           bg-amarelo rounded-2xl mb-4">
-            <Music size={28} className="text-black" />
+            <Music size={28} className="text-white" />
           </div>
           <h1 className="text-2xl font-black text-mis-texto font-poppins">Recuperar Senha</h1>
           <p className="text-mis-texto2 text-sm mt-1">Made In Sertão — Escola de Música</p>
@@ -63,7 +63,7 @@ export default function RecoverPassword() {
                 />
               </div>
               {erro && (
-                <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2">
+                <div className="bg-red-100 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2">
                   {erro}
                 </div>
               )}
@@ -75,7 +75,7 @@ export default function RecoverPassword() {
         </div>
 
         <div className="text-center mt-4">
-          <Link to="/login" className="text-xs text-mis-texto2 hover:text-amarelo
+          <Link to="/login" className="text-xs text-mis-texto2 hover:text-amarelo-texto
                                         transition-colors flex items-center justify-center gap-1">
             <ArrowLeft size={12} /> Voltar ao login
           </Link>

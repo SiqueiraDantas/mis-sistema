@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useAuth } from '../../contexts/AuthContext'
+import ModalPlanoCurso from '../../components/PlanoCurso/ModalPlanoCurso'
 import { usePeriodo } from '../../contexts/PeriodoContext'
 import { supabase } from '../../services/supabase'
 import SecaoProfessores from './SecaoProfessores'
@@ -23,8 +23,9 @@ import {
   Clock,
   Hash,
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL } from '../../config/periodo'
 
-const ANO_ATUAL = new Date().getFullYear()
+const ANO_ATUAL = ANO_LETIVO_ATUAL
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL
@@ -49,826 +50,16 @@ const MESES = [
 
 // ─── MODAL PLANO DE CURSO ─────────────────────────────────────────────────────
 
+// Plano de Curso: usa o modal compartilhado (mesmo modelo do Período VIII)
 function ModalExportacao({
   turmas,
-  periodoLetivo,
   onClose,
 }) {
-  const [step, setStep] = useState(1)
-
-  const [
-    turmaSelecionada,
-    setTurmaSelecionada,
-  ] = useState(
-    turmas[0]?.id || ''
-  )
-
-  const [
-    dataInicio,
-    setDataInicio,
-  ] = useState('')
-
-  const [
-    dataFim,
-    setDataFim,
-  ] = useState('')
-
-  const [
-    loading,
-    setLoading,
-  ] = useState(false)
-
-  const [
-    loadingPreview,
-    setLoadingPreview,
-  ] = useState(false)
-
-  const [erro, setErro] =
-    useState('')
-
-  const [
-    preview,
-    setPreview,
-  ] = useState(null)
-
-  const turma =
-    turmas.find(
-      t =>
-        t.id ===
-        turmaSelecionada
-    )
-
-  async function buscarPreview() {
-    if (
-      !turmaSelecionada ||
-      !dataInicio ||
-      !dataFim
-    ) {
-      setErro(
-        'Preencha todos os campos'
-      )
-      return
-    }
-
-    if (
-      dataInicio > dataFim
-    ) {
-      setErro(
-        'Data de inicio deve ser anterior ao fim'
-      )
-      return
-    }
-
-    setLoadingPreview(true)
-    setErro('')
-
-    try {
-      const [
-        {
-          data: planos,
-        },
-        {
-          data: professor,
-        },
-      ] = await Promise.all([
-        supabase
-          .from('planos_aula')
-          .select('*')
-          .eq(
-            'turma_id',
-            turmaSelecionada
-          )
-          .eq(
-            'periodo_letivo',
-            periodoLetivo
-          )
-          .gte(
-            'data_aula',
-            dataInicio
-          )
-          .lte(
-            'data_aula',
-            dataFim
-          )
-          .order('data_aula'),
-
-        supabase
-          .from('profiles')
-          .select('*')
-          .eq(
-            'id',
-            turma?.professor_id
-          )
-          .single(),
-      ])
-
-      if (
-        !planos ||
-        planos.length === 0
-      ) {
-        setErro(
-          'Nenhuma aula registrada neste periodo'
-        )
-        return
-      }
-
-      setPreview({
-        planos,
-        professor,
-        turma,
-      })
-
-      setStep(2)
-    } catch (e) {
-      setErro(
-        'Erro ao buscar dados: ' +
-        e.message
-      )
-    } finally {
-      setLoadingPreview(false)
-    }
-  }
-
-  async function exportar() {
-    setLoading(true)
-    setErro('')
-
-    try {
-      const {
-        data: {
-          session,
-        },
-      } =
-        await supabase.auth
-          .getSession()
-
-      const token =
-        session?.access_token ||
-        ANON_KEY
-
-      const resp =
-        await fetch(
-          `${SUPABASE_URL}/functions/v1/gerar-plano-curso`,
-          {
-            method: 'POST',
-
-            headers: {
-              'Content-Type':
-                'application/json',
-
-              Authorization:
-                `Bearer ${token}`,
-
-              apikey:
-                ANON_KEY,
-            },
-
-            body:
-              JSON.stringify({
-                turma_id:
-                  turmaSelecionada,
-
-                professor_id:
-                  turma?.professor_id,
-
-                data_inicio:
-                  dataInicio,
-
-                data_fim:
-                  dataFim,
-
-                periodo_letivo:
-                  periodoLetivo,
-              }),
-          }
-        )
-
-      const result =
-        await resp.json()
-
-      if (result.erro) {
-        throw new Error(
-          result.erro
-        )
-      }
-
-      const JSZip =
-        (
-          await import(
-            'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'
-          )
-        ).default
-
-      const zip =
-        new JSZip()
-
-      zip.file(
-        '[Content_Types].xml',
-        result.contentTypes
-      )
-
-      zip.file(
-        '_rels/.rels',
-        result.relsMain
-      )
-
-      zip.file(
-        'word/_rels/document.xml.rels',
-        result.wordRels
-      )
-
-      zip.file(
-        'word/document.xml',
-        result.docXml
-      )
-
-      const blob =
-        await zip.generateAsync({
-          type: 'blob',
-
-          mimeType:
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        })
-
-      const nomeCurso =
-        turma?.oficinas?.nome ||
-        turma?.nome ||
-        'curso'
-
-      const url =
-        URL.createObjectURL(
-          blob
-        )
-
-      const a =
-        document.createElement(
-          'a'
-        )
-
-      a.href = url
-
-      a.download =
-        `Plano_Curso_${nomeCurso.replace(/\s+/g, '_')}_${dataInicio}_${dataFim}.docx`
-
-      a.click()
-
-      URL.revokeObjectURL(
-        url
-      )
-
-      onClose()
-    } catch (e) {
-      setErro(
-        'Erro ao gerar: ' +
-        (
-          e?.message ||
-          'Tente novamente'
-        )
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const fmtDate = d => {
-    const [
-      y,
-      m,
-      dd,
-    ] = d.split('-')
-
-    return `${dd}/${m}/${y}`
-  }
-
-  const totalAulas =
-    preview?.planos?.length ||
-    0
-
-  const cargaHoraria =
-    (
-      totalAulas *
-      1.5
-    ).toFixed(1)
-
-  const comConteudo =
-    preview?.planos
-      ?.filter(
-        p => p.conteudo
-      )
-      .length ||
-    0
-
-  const comPlanoMensal =
-    preview?.planos
-      ?.filter(
-        p => p.plano_mensal
-      )
-      .length ||
-    0
-
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-
-      <div className="bg-mis-bg2 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-mis-borda shadow-2xl">
-
-        <div className="flex items-center justify-between p-5 border-b border-mis-borda">
-
-          <div className="flex items-center gap-3">
-
-            <div className="w-9 h-9 rounded-xl bg-amarelo/15 flex items-center justify-center">
-              <FileText
-                size={18}
-                className="text-amarelo"
-              />
-            </div>
-
-            <div>
-              <h2 className="font-bold text-mis-texto text-sm">
-                Exportar Plano de Curso
-              </h2>
-
-              <p className="text-xs text-mis-texto2">
-                Formato SECULT-CE
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-
-            <div className="flex items-center gap-1.5 text-xs">
-
-              <span
-                className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
-                  step === 1
-                    ? 'bg-amarelo text-black'
-                    : 'bg-verde/20 text-verde'
-                }`}
-              >
-                {step > 1
-                  ? (
-                    <CheckCircle
-                      size={12}
-                    />
-                  )
-                  : '1'
-                }
-              </span>
-
-              <div className="w-8 h-px bg-mis-borda" />
-
-              <span
-                className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
-                  step === 2
-                    ? 'bg-amarelo text-black'
-                    : 'bg-mis-borda text-mis-texto2'
-                }`}
-              >
-                2
-              </span>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-lg hover:bg-mis-borda/50 flex items-center justify-center text-mis-texto2"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-5">
-
-          {step === 1 && (
-            <div className="space-y-4">
-
-              <p className="text-xs text-mis-texto2">
-                Selecione a turma e o periodo para gerar o documento.
-              </p>
-
-              <div>
-                <label className="mis-label">
-                  Turma / Oficina
-                </label>
-
-                <select
-                  className="mis-input"
-                  value={
-                    turmaSelecionada
-                  }
-                  onChange={
-                    e =>
-                      setTurmaSelecionada(
-                        e.target.value
-                      )
-                  }
-                >
-                  {turmas.map(
-                    t => (
-                      <option
-                        key={t.id}
-                        value={t.id}
-                      >
-                        {t.nome}
-                      </option>
-                    )
-                  )}
-                </select>
-
-                {turma && (
-                  <div className="mt-2 flex items-center gap-3 text-xs text-mis-texto2">
-
-                    <span className="flex items-center gap-1">
-                      <Clock
-                        size={11}
-                      />
-
-                      {turma
-                        .horario_inicio
-                        ?.slice(0, 5)}
-                      {' - '}
-                      {turma
-                        .horario_fim
-                        ?.slice(0, 5)}
-                    </span>
-
-                    <span className="flex items-center gap-1">
-                      <Users
-                        size={11}
-                      />
-
-                      {turma.vagas}
-                      {' vagas'}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-
-                <div>
-                  <label className="mis-label">
-                    Data inicio
-                  </label>
-
-                  <input
-                    className="mis-input"
-                    type="date"
-                    value={
-                      dataInicio
-                    }
-                    onChange={
-                      e =>
-                        setDataInicio(
-                          e.target.value
-                        )
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="mis-label">
-                    Data fim
-                  </label>
-
-                  <input
-                    className="mis-input"
-                    type="date"
-                    value={
-                      dataFim
-                    }
-                    onChange={
-                      e =>
-                        setDataFim(
-                          e.target.value
-                        )
-                    }
-                  />
-                </div>
-              </div>
-
-              {erro && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
-                  <AlertCircle
-                    size={13}
-                  />
-                  {erro}
-                </div>
-              )}
-            </div>
-          )}
-
-          {step === 2 &&
-            preview && (
-            <div className="space-y-4">
-
-              <div className="grid grid-cols-2 gap-3">
-
-                <div className="bg-mis-bg3 rounded-xl p-3 border border-mis-borda">
-                  <p className="text-xs text-mis-texto2 mb-1">
-                    Turma
-                  </p>
-
-                  <p className="text-sm font-bold text-mis-texto">
-                    {preview
-                      .turma
-                      ?.nome}
-                  </p>
-
-                  <p className="text-xs text-mis-texto2">
-                    {preview
-                      .turma
-                      ?.oficinas
-                      ?.nome}
-                  </p>
-                </div>
-
-                <div className="bg-mis-bg3 rounded-xl p-3 border border-mis-borda">
-                  <p className="text-xs text-mis-texto2 mb-1">
-                    Professor
-                  </p>
-
-                  <p className="text-sm font-bold text-mis-texto">
-                    {preview
-                      .professor
-                      ?.nome ||
-                      '—'}
-                  </p>
-
-                  <p className="text-xs text-mis-texto2">
-                    {preview
-                      .professor
-                      ?.email_contato ||
-                      '—'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-
-                {[
-                  {
-                    label:
-                      'Aulas',
-                    valor:
-                      totalAulas,
-                    cor:
-                      'text-amarelo',
-                    bg:
-                      'bg-amarelo/10',
-                  },
-                  {
-                    label:
-                      'Carga',
-                    valor:
-                      cargaHoraria +
-                      'h',
-                    cor:
-                      'text-azul',
-                    bg:
-                      'bg-azul/10',
-                  },
-                  {
-                    label:
-                      'Com conteudo',
-                    valor:
-                      comConteudo +
-                      '/' +
-                      totalAulas,
-                    cor:
-                      'text-verde',
-                    bg:
-                      'bg-verde/10',
-                  },
-                  {
-                    label:
-                      'Plano mensal',
-
-                    valor:
-                      comPlanoMensal >
-                      0
-                        ? 'Sim'
-                        : 'Nao',
-
-                    cor:
-                      comPlanoMensal >
-                      0
-                        ? 'text-verde'
-                        : 'text-red-400',
-
-                    bg:
-                      comPlanoMensal >
-                      0
-                        ? 'bg-verde/10'
-                        : 'bg-red-900/20',
-                  },
-                ].map(
-                  (s, i) => (
-                    <div
-                      key={i}
-                      className={`${s.bg} rounded-xl p-2.5 border border-mis-borda text-center`}
-                    >
-                      <p
-                        className={`text-sm font-black ${s.cor}`}
-                      >
-                        {s.valor}
-                      </p>
-
-                      <p className="text-xs text-mis-texto2 mt-0.5 leading-tight">
-                        {s.label}
-                      </p>
-                    </div>
-                  )
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-mis-texto2 bg-mis-bg3 rounded-xl p-3 border border-mis-borda">
-
-                <Calendar
-                  size={13}
-                  className="text-amarelo"
-                />
-
-                <span>
-                  Periodo:{' '}
-
-                  <strong className="text-mis-texto">
-                    {fmtDate(
-                      dataInicio
-                    )}
-                  </strong>
-
-                  {' ate '}
-
-                  <strong className="text-mis-texto">
-                    {fmtDate(
-                      dataFim
-                    )}
-                  </strong>
-                </span>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold text-mis-texto2 mb-2 uppercase tracking-wide">
-                  Aulas incluidas
-                </p>
-
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-
-                  {preview.planos.map(
-                    pl => (
-                      <div
-                        key={pl.id}
-                        className="flex items-center gap-3 bg-mis-bg3 rounded-lg px-3 py-2 border border-mis-borda"
-                      >
-                        <span className="text-xs font-mono text-amarelo w-20 shrink-0">
-                          {fmtDate(
-                            pl.data_aula
-                          )}
-                        </span>
-
-                        <span className="text-xs text-mis-texto truncate flex-1">
-                          {pl.conteudo || (
-                            <em className="text-mis-texto2">
-                              sem conteudo
-                            </em>
-                          )}
-                        </span>
-
-                        <div className="flex gap-1 shrink-0">
-
-                          {pl.metodologia && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-azul" />
-                          )}
-
-                          {pl.materiais && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-verde" />
-                          )}
-
-                          {pl.plano_mensal && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-amarelo" />
-                          )}
-                        </div>
-                      </div>
-                    )
-                  )}
-                </div>
-              </div>
-
-              {!preview
-                .professor
-                ?.mini_curriculo && (
-                <div className="flex items-start gap-2 text-xs text-yellow-400 bg-yellow-900/20 border border-yellow-900/30 rounded-xl px-3 py-2">
-
-                  <AlertCircle
-                    size={13}
-                    className="mt-0.5 shrink-0"
-                  />
-
-                  <span>
-                    O professor nao possui mini curriculo cadastrado. O campo ficara vazio no documento.
-                  </span>
-                </div>
-              )}
-
-              {erro && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
-                  <AlertCircle
-                    size={13}
-                  />
-                  {erro}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 border-t border-mis-borda flex gap-2">
-
-          {step === 1
-            ? (
-              <>
-                <button
-                  onClick={onClose}
-                  className="btn-ghost flex-1 py-2.5 text-sm"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  onClick={
-                    buscarPreview
-                  }
-                  disabled={
-                    loadingPreview
-                  }
-                  className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-2"
-                >
-                  {loadingPreview
-                    ? (
-                      <>
-                        <Loader
-                          size={14}
-                          className="animate-spin"
-                        />
-                        Buscando...
-                      </>
-                    )
-                    : (
-                      <>
-                        <Eye
-                          size={14}
-                        />
-                        Pre-visualizar
-                      </>
-                    )
-                  }
-                </button>
-              </>
-            )
-            : (
-              <>
-                <button
-                  onClick={() => {
-                    setStep(1)
-                    setPreview(null)
-                    setErro('')
-                  }}
-                  className="btn-ghost flex-1 py-2.5 text-sm"
-                >
-                  Voltar
-                </button>
-
-                <button
-                  onClick={exportar}
-                  disabled={loading}
-                  className="btn-primary flex-1 py-2.5 text-sm flex items-center justify-center gap-2"
-                >
-                  {loading
-                    ? (
-                      <>
-                        <Loader
-                          size={14}
-                          className="animate-spin"
-                        />
-                        Gerando...
-                      </>
-                    )
-                    : (
-                      <>
-                        <Download
-                          size={14}
-                        />
-                        Baixar .docx
-                      </>
-                    )
-                  }
-                </button>
-              </>
-            )
-          }
-        </div>
-      </div>
-    </div>
+    <ModalPlanoCurso
+      turmas={turmas}
+      onClose={onClose}
+    />
   )
 }
 
@@ -1109,6 +300,14 @@ function ModalFrequencia({
     setErro('')
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
+      if (!session?.access_token) {
+        throw new Error('Sua sessão expirou. Entre novamente.')
+      }
+
       const resp =
         await fetch(
           `${SUPABASE_URL}/functions/v1/gerar-frequencia`,
@@ -1120,7 +319,7 @@ function ModalFrequencia({
                 'application/json',
 
               Authorization:
-                `Bearer ${ANON_KEY}`,
+                `Bearer ${session.access_token}`,
 
               apikey:
                 ANON_KEY,
@@ -1209,7 +408,7 @@ function ModalFrequencia({
     ''
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
 
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-mis-borda shadow-2xl">
 
@@ -1220,7 +419,7 @@ function ModalFrequencia({
             <div className="w-9 h-9 rounded-xl bg-azul/15 flex items-center justify-center">
               <Calendar
                 size={18}
-                className="text-azul"
+                className="text-azul-dark"
               />
             </div>
 
@@ -1242,7 +441,7 @@ function ModalFrequencia({
               <span
                 className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
                   step === 1
-                    ? 'bg-amarelo text-black'
+                    ? 'bg-amarelo text-white'
                     : 'bg-verde/20 text-verde'
                 }`}
               >
@@ -1261,7 +460,7 @@ function ModalFrequencia({
               <span
                 className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
                   step === 2
-                    ? 'bg-amarelo text-black'
+                    ? 'bg-amarelo text-white'
                     : 'bg-mis-borda text-mis-texto2'
                 }`}
               >
@@ -1361,7 +560,7 @@ function ModalFrequencia({
               </div>
 
               {erro && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+                <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                   <AlertCircle
                     size={13}
                   />
@@ -1411,7 +610,7 @@ function ModalFrequencia({
                         .length,
 
                     cor:
-                      'text-amarelo',
+                      'text-amarelo-texto',
 
                     bg:
                       'bg-amarelo/10',
@@ -1426,7 +625,7 @@ function ModalFrequencia({
                         .length,
 
                     cor:
-                      'text-azul',
+                      'text-azul-dark',
 
                     bg:
                       'bg-azul/10',
@@ -1454,10 +653,10 @@ function ModalFrequencia({
                         .faltas,
 
                     cor:
-                      'text-red-400',
+                      'text-red-700',
 
                     bg:
-                      'bg-red-900/20',
+                      'bg-red-50',
                   },
                 ].map(
                   (s, i) => (
@@ -1532,7 +731,7 @@ function ModalFrequencia({
               </div>
 
               {erro && (
-                <div className="flex items-center gap-2 text-xs text-red-400 bg-red-900/20 border border-red-900/30 rounded-xl px-3 py-2">
+                <div className="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                   <AlertCircle
                     size={13}
                   />
@@ -1682,7 +881,7 @@ function CardExportacao({
 
         <ChevronRight
           size={14}
-          className="text-mis-texto2 group-hover:text-amarelo group-hover:translate-x-0.5 transition-all mt-1 shrink-0"
+          className="text-mis-texto2 group-hover:text-amarelo-texto group-hover:translate-x-0.5 transition-all mt-1 shrink-0"
         />
       </div>
     </button>
@@ -1756,9 +955,6 @@ function CardDistribuicao({
 // ─── DASHBOARD DIRETOR ────────────────────────────────────────────────────────
 
 export default function DiretorDashboard() {
-  const { perfil } =
-    useAuth()
-
   const {
     periodoLetivo,
     somenteLeitura,
@@ -3028,7 +2224,7 @@ export default function DiretorDashboard() {
       {somenteLeitura && (
         <div className="bg-amarelo/10 border border-amarelo/30 rounded-xl px-4 py-3">
 
-          <p className="text-sm font-semibold text-amarelo">
+          <p className="text-sm font-semibold text-amarelo-texto">
             Período histórico: {periodoLetivo}
           </p>
 
@@ -3048,7 +2244,7 @@ export default function DiretorDashboard() {
 
           <div className="relative flex items-start gap-3">
 
-            <div className="w-11 h-11 rounded-xl bg-amarelo/15 text-amarelo flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-amarelo/15 text-amarelo-texto flex items-center justify-center shrink-0">
               <CalendarDays
                 size={21}
               />
@@ -3076,7 +2272,7 @@ export default function DiretorDashboard() {
 
             <div className="flex items-center gap-2">
 
-              <div className="w-9 h-9 rounded-xl bg-azul/15 text-azul flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-azul/15 text-azul-dark flex items-center justify-center">
                 <Gift
                   size={18}
                 />
@@ -3103,7 +2299,7 @@ export default function DiretorDashboard() {
               <div className="flex items-center justify-center py-5">
                 <Loader
                   size={18}
-                  className="animate-spin text-amarelo"
+                  className="animate-spin text-amarelo-texto"
                 />
               </div>
             )
@@ -3143,8 +2339,8 @@ export default function DiretorDashboard() {
                           <div
                             className={`w-10 h-10 rounded-xl flex flex-col items-center justify-center shrink-0 ${
                               aniversarioHoje
-                                ? 'bg-amarelo text-black'
-                                : 'bg-azul/15 text-azul'
+                                ? 'bg-amarelo text-white'
+                                : 'bg-azul/15 text-azul-dark'
                             }`}
                           >
                             <span className="text-[9px] uppercase font-bold leading-none">
@@ -3219,7 +2415,7 @@ export default function DiretorDashboard() {
               stats.turmas,
 
             cor:
-              'text-azul',
+              'text-azul-dark',
           },
           {
             icon:
@@ -3232,7 +2428,7 @@ export default function DiretorDashboard() {
               stats.oficinas,
 
             cor:
-              'text-amarelo',
+              'text-amarelo-texto',
           },
           {
             icon:
@@ -3294,7 +2490,7 @@ export default function DiretorDashboard() {
             titulo="Plano de Curso"
             badge="DOCX"
             descricao="Gera o documento com cabeçalho, mini currículo do professor, plano mensal e tabela de aulas por período."
-            cor="bg-amarelo/15 text-amarelo"
+            cor="bg-amarelo/15 text-amarelo-texto"
             onClick={() =>
               setModalAberto(
                 true
@@ -3307,7 +2503,7 @@ export default function DiretorDashboard() {
             titulo="Frequência de Alunos"
             badge="DOCX"
             descricao="Gera a tabela de presença com P/F por data para cada aluno da turma no período selecionado."
-            cor="bg-azul/15 text-azul"
+            cor="bg-azul/15 text-azul-dark"
             onClick={() =>
               setModalFrequenciaAberto(
                 true
@@ -3324,7 +2520,7 @@ export default function DiretorDashboard() {
           <div className="mis-card flex items-center justify-center py-8">
             <Loader
               size={20}
-              className="animate-spin text-amarelo"
+              className="animate-spin text-amarelo-texto"
             />
           </div>
         )
@@ -3362,7 +2558,7 @@ export default function DiretorDashboard() {
                       cy="32"
                       r="26"
                       fill="none"
-                      stroke="#1f2937"
+                      stroke="#FFFFFF"
                       strokeWidth="8"
                     />
 
@@ -3377,7 +2573,7 @@ export default function DiretorDashboard() {
                           ? '#10B981'
                           : freqGeral.pct >=
                             50
-                            ? '#F59E0B'
+                            ? '#E8730C'
                             : '#EF4444'
                       }
                       strokeWidth="8"
@@ -3396,8 +2592,8 @@ export default function DiretorDashboard() {
                         ? 'text-verde'
                         : freqGeral.pct >=
                           50
-                          ? 'text-amarelo'
-                          : 'text-red-400'
+                          ? 'text-amarelo-texto'
+                          : 'text-red-700'
                     }`}
                   >
                     {freqGeral.pct}%
@@ -3421,7 +2617,7 @@ export default function DiretorDashboard() {
                       Faltas
                     </span>
 
-                    <span className="font-bold text-red-400">
+                    <span className="font-bold text-red-700">
                       {freqGeral.faltas}
                     </span>
                   </div>
@@ -3452,7 +2648,7 @@ export default function DiretorDashboard() {
 
                 <AlertCircle
                   size={15}
-                  className="text-red-400"
+                  className="text-red-700"
                 />
 
                 <h3 className="text-xs font-bold text-mis-texto uppercase tracking-wide">
@@ -3493,8 +2689,8 @@ export default function DiretorDashboard() {
                             className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
                               al.pct <
                               75
-                                ? 'bg-red-900/40 text-red-400'
-                                : 'bg-amarelo/20 text-amarelo'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-amarelo/20 text-amarelo-texto'
                             }`}
                           >
                             {al.faltas}
@@ -3533,8 +2729,8 @@ export default function DiretorDashboard() {
                                 ? 'text-verde'
                                 : al.pct >=
                                   50
-                                  ? 'text-amarelo'
-                                  : 'text-red-400'
+                                  ? 'text-amarelo-texto'
+                                  : 'text-red-700'
                             }`}
                           >
                             {al.pct}%
@@ -3553,7 +2749,7 @@ export default function DiretorDashboard() {
 
                 <Clock
                   size={15}
-                  className="text-azul"
+                  className="text-azul-dark"
                 />
 
                 <h3 className="text-xs font-bold text-mis-texto uppercase tracking-wide">
@@ -3631,8 +2827,8 @@ export default function DiretorDashboard() {
                                   ? 'text-verde'
                                   : of.pct >=
                                     50
-                                    ? 'text-amarelo'
-                                    : 'text-red-400'
+                                    ? 'text-amarelo-texto'
+                                    : 'text-red-700'
                             }`}
                           >
                             {of.pct !==
@@ -3661,7 +2857,7 @@ export default function DiretorDashboard() {
 
             <Users
               size={15}
-              className="text-amarelo"
+              className="text-amarelo-texto"
             />
 
             <h2 className="text-sm font-bold text-mis-texto">
@@ -3984,7 +3180,7 @@ export default function DiretorDashboard() {
                   Média integrantes família
                 </span>
 
-                <span className="text-sm font-black text-amarelo">
+                <span className="text-sm font-black text-amarelo-texto">
                   {perfisAlunos
                     .integrantes
                     .media}
@@ -4048,13 +3244,13 @@ export default function DiretorDashboard() {
       {modalAberto &&
         turmas.length ===
         0 && (
-        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
 
           <div className="bg-mis-bg2 rounded-2xl p-6 max-w-sm w-full border border-mis-borda text-center">
 
             <AlertCircle
               size={32}
-              className="text-amarelo mx-auto mb-3"
+              className="text-amarelo-texto mx-auto mb-3"
             />
 
             <h3 className="font-bold text-mis-texto mb-1">

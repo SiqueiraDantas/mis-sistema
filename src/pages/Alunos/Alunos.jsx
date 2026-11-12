@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useDialogo } from '../../components/ui/Dialogos'
 import { supabase } from '../../services/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -17,6 +18,7 @@ import {
   RefreshCw,
   CalendarDays,
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL, PERIODO_ATUAL } from '../../config/periodo'
 
 const OFICINAS = [
   'Flauta Doce',
@@ -109,8 +111,8 @@ const DIAS_NASCIMENTO = Array.from(
   (_, i) => i + 1
 )
 
-const ANO_ATUAL = new Date().getFullYear()
-const PERIODO_PADRAO = '2026.2'
+const ANO_ATUAL = ANO_LETIVO_ATUAL
+const PERIODO_PADRAO = PERIODO_ATUAL
 const INTERVALO_REENVIO_MS = 60000
 
 function separarDataNascimento(dataNascimento) {
@@ -957,7 +959,7 @@ function ModalEdicao({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-[9999] flex items-start justify-center overflow-y-auto">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] flex items-start justify-center overflow-y-auto">
 
       <div
         ref={scrollRef}
@@ -977,7 +979,7 @@ function ModalEdicao({
 
             {idadeExibida !==
               null && (
-              <span className="inline-block mt-1.5 bg-amarelo/15 border border-amarelo/40 text-amarelo text-xs font-bold px-2 py-0.5 rounded-full">
+              <span className="inline-block mt-1.5 bg-amarelo/15 border border-amarelo/40 text-amarelo-texto text-xs font-bold px-2 py-0.5 rounded-full">
                 {idadeExibida} anos
               </span>
             )}
@@ -1025,7 +1027,7 @@ function ModalEdicao({
 
                   <CalendarDays
                     size={16}
-                    className="text-amarelo"
+                    className="text-amarelo-texto"
                   />
 
                   <span className="text-xs font-semibold uppercase tracking-widest text-mis-texto2">
@@ -1165,7 +1167,7 @@ function ModalEdicao({
                         Idade
                       </p>
 
-                      <p className="text-xs font-bold text-amarelo mt-0.5">
+                      <p className="text-xs font-bold text-amarelo-texto mt-0.5">
                         {idadeCalculada} anos
                       </p>
                     </div>
@@ -1514,7 +1516,7 @@ function ModalEdicao({
                         className={`flex-1 py-2.5 rounded-lg text-sm font-semibold border transition-all ${
                           form.pcd ===
                           valor
-                            ? 'bg-amarelo/15 border-amarelo text-amarelo'
+                            ? 'bg-amarelo/15 border-amarelo text-amarelo-texto'
                             : 'bg-mis-bg3 border-mis-borda text-mis-texto2'
                         }`}
                       >
@@ -1561,7 +1563,7 @@ function ModalEdicao({
                           form.oficinas.includes(
                             oficina
                           )
-                            ? 'bg-amarelo/15 border-amarelo text-amarelo'
+                            ? 'bg-amarelo/15 border-amarelo text-amarelo-texto'
                             : 'bg-mis-bg3 border-mis-borda text-mis-texto2 hover:border-amarelo/40'
                         }`}
                       >
@@ -1579,7 +1581,7 @@ function ModalEdicao({
                           ) && (
                             <Check
                               size={10}
-                              className="text-black"
+                              className="text-white"
                             />
                           )}
                         </div>
@@ -1709,7 +1711,7 @@ function ModalEdicao({
                           form.programa_social.includes(
                             programa
                           )
-                            ? 'bg-azul/15 border-azul text-azul-light'
+                            ? 'bg-azul/15 border-azul text-azul-dark'
                             : 'bg-mis-bg3 border-mis-borda text-mis-texto2'
                         }`}
                       >
@@ -1742,7 +1744,7 @@ function ModalEdicao({
           </div>
 
           {erro && (
-            <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
+            <div className="bg-red-100 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
 
               <AlertCircle
                 size={14}
@@ -1764,7 +1766,7 @@ function ModalEdicao({
 
           <button
             onClick={onExcluir}
-            className="px-4 py-2 rounded-lg border border-red-900/40 text-red-400 hover:bg-red-900/20 transition-colors flex items-center gap-2 text-sm font-semibold"
+            className="px-4 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 transition-colors flex items-center gap-2 text-sm font-semibold"
           >
             <Trash2 size={14} />
             Excluir
@@ -1780,7 +1782,7 @@ function ModalEdicao({
           >
             {loading
               ? (
-                <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
               )
               : (
                 <>
@@ -1820,7 +1822,7 @@ function ModalConfirmacao({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-[9999] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] flex items-center justify-center p-4">
 
       <div className="w-full max-w-sm bg-mis-bg2 border border-mis-borda rounded-xl2 p-6 animate-fade-in">
 
@@ -1828,20 +1830,20 @@ function ModalConfirmacao({
           className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 mx-auto ${
             ativar
               ? 'bg-verde/20'
-              : 'bg-red-900/30'
+              : 'bg-red-100'
           }`}
         >
           {ativar
             ? (
               <UserCheck
                 size={24}
-                className="text-verde-light"
+                className="text-verde"
               />
             )
             : (
               <UserX
                 size={24}
-                className="text-red-400"
+                className="text-red-700"
               />
             )
           }
@@ -1875,7 +1877,7 @@ function ModalConfirmacao({
             disabled={loading}
             className={`flex-1 py-2 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
               ativar
-                ? 'bg-verde/20 border border-verde/40 text-verde-light hover:bg-verde/30'
+                ? 'bg-verde/20 border border-verde/40 text-verde hover:bg-verde/30'
                 : 'btn-danger'
             }`}
           >
@@ -1914,15 +1916,15 @@ function ModalExcluir({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-[9999] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-[9999] flex items-center justify-center p-4">
 
       <div className="w-full max-w-sm bg-mis-bg2 border border-mis-borda rounded-xl2 p-6 animate-fade-in">
 
-        <div className="w-12 h-12 rounded-full bg-red-900/30 flex items-center justify-center mb-4 mx-auto">
+        <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mb-4 mx-auto">
 
           <Trash2
             size={24}
-            className="text-red-400"
+            className="text-red-700"
           />
         </div>
 
@@ -1938,7 +1940,7 @@ function ModalExcluir({
           {aluno.nome}?
         </p>
 
-        <p className="text-xs text-red-400 text-center mb-6">
+        <p className="text-xs text-red-700 text-center mb-6">
           Esta ação não pode ser desfeita. Todos os dados, oficinas e responsáveis serão removidos.
         </p>
 
@@ -1955,11 +1957,11 @@ function ModalExcluir({
           <button
             onClick={confirmar}
             disabled={loading}
-            className="flex-1 py-2 rounded-lg font-bold text-sm bg-red-900/40 border border-red-800 text-red-400 hover:bg-red-900/60 transition-colors flex items-center justify-center gap-2"
+            className="flex-1 py-2 rounded-lg font-bold text-sm bg-red-100 border border-red-200 text-red-700 hover:bg-red-200 transition-colors flex items-center justify-center gap-2"
           >
             {loading
               ? (
-                <div className="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-red-300 border-t-red-400 rounded-full animate-spin" />
               )
               : (
                 <>
@@ -1976,6 +1978,8 @@ function ModalExcluir({
 }
 
 export default function Alunos() {
+  const { avisar, confirmar } = useDialogo()
+
   const {
     isDiretor,
   } = useAuth()
@@ -2345,7 +2349,7 @@ export default function Alunos() {
     }
 
     const confirmou =
-      window.confirm(
+      await confirmar(
         `Deseja reenviar as mensagens de WhatsApp que falharam para os alunos do período ${PERIODO_PADRAO}?\n\n` +
         'Será feito 1 envio por aluno, inclusive quando irmãos possuem o mesmo responsável.'
       )
@@ -2410,7 +2414,7 @@ export default function Alunos() {
         pendentes.length ===
         0
       ) {
-        window.alert(
+        avisar(
           `Não há mensagens com falha para reenviar no período ${PERIODO_PADRAO}.`
         )
 
@@ -2418,7 +2422,7 @@ export default function Alunos() {
       }
 
       const confirmouQuantidade =
-        window.confirm(
+        await confirmar(
           `Foram encontrados ${pendentes.length} envios com falha.\n\n` +
           'Deseja iniciar o reenvio agora?\n\n' +
           'O sistema fará um envio por vez, com intervalo de 1 minuto.'
@@ -2521,11 +2525,12 @@ export default function Alunos() {
         }
       }
 
-      window.alert(
+      avisar(
         'Reenvio concluído!\n\n' +
         `Total localizado: ${pendentes.length}\n` +
         `Envios iniciados: ${iniciados}\n` +
-        `Erros ao iniciar: ${erros}`
+        `Erros ao iniciar: ${erros}`,
+        erros > 0 ? 'erro' : 'sucesso'
       )
     } catch (erro) {
       console.error(
@@ -2533,12 +2538,13 @@ export default function Alunos() {
         erro
       )
 
-      window.alert(
+      avisar(
         'Não foi possível iniciar o reenvio.\n\n' +
         (
           erro?.message ||
           'Erro desconhecido.'
-        )
+        ),
+        'erro'
       )
     } finally {
       setReenviandoWhatsApp(
@@ -2634,7 +2640,7 @@ export default function Alunos() {
 
               <RefreshCw
                 size={15}
-                className="text-amarelo animate-spin"
+                className="text-amarelo-texto animate-spin"
               />
 
               <span className="text-sm font-semibold text-mis-texto">
@@ -2674,7 +2680,7 @@ export default function Alunos() {
               {progressoWhatsApp.iniciados}
             </span>
 
-            <span className="text-red-400">
+            <span className="text-red-700">
               Erros:{' '}
               {progressoWhatsApp.erros}
             </span>
@@ -2718,7 +2724,7 @@ export default function Alunos() {
             className={`btn-secondary flex items-center gap-2 px-3 ${
               ordenacao ===
               'recentes'
-                ? 'border-amarelo text-amarelo'
+                ? 'border-amarelo text-amarelo-texto'
                 : ''
             }`}
             title={
@@ -2749,7 +2755,7 @@ export default function Alunos() {
             }
             className={`btn-secondary flex items-center gap-2 px-4 ${
               filtrosAtivos
-                ? 'border-amarelo text-amarelo'
+                ? 'border-amarelo text-amarelo-texto'
                 : ''
             }`}
           >
@@ -2944,7 +2950,7 @@ export default function Alunos() {
                     >
                       <div className="w-10 h-10 rounded-full bg-amarelo/10 border border-amarelo/20 flex items-center justify-center flex-shrink-0">
 
-                        <span className="text-amarelo font-bold text-sm">
+                        <span className="text-amarelo-texto font-bold text-sm">
                           {aluno.nome
                             .charAt(0)
                             .toUpperCase()}
@@ -3007,7 +3013,7 @@ export default function Alunos() {
                           {ordenacao ===
                             'recentes' &&
                             aluno.created_at && (
-                            <span className="text-xs text-amarelo">
+                            <span className="text-xs text-amarelo-texto">
                               ·{' '}
                               {tempoRelativo(
                                 aluno.created_at
@@ -3074,8 +3080,8 @@ export default function Alunos() {
                             className={`p-2 rounded-lg border transition-colors ${
                               aluno.status ===
                               'ativo'
-                                ? 'text-red-400 border-red-900/40 hover:bg-red-900/20'
-                                : 'text-verde-light border-verde/30 hover:bg-verde/10'
+                                ? 'text-red-700 border-red-200 hover:bg-red-50'
+                                : 'text-verde border-verde/30 hover:bg-verde/10'
                             }`}
                           >
                             {aluno.status ===
@@ -3129,6 +3135,11 @@ export default function Alunos() {
           onSalvo={() => {
             setAlunoEditar(
               null
+            )
+
+            avisar(
+              'Alterações do aluno salvas.',
+              'sucesso'
             )
 
             buscarAlunos()

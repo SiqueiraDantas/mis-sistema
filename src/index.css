@@ -5,19 +5,18 @@
 @tailwind utilities;
 
 :root {
-  --amarelo:      #F5A623;
-  --amarelo-dark: #D4881A;
+  --amarelo:      #E8730C;
+  --amarelo-dark: #D9650A;
   --azul:         #3A7EC6;
-  --marrom:       #7B4A2D;
-  --verde:        #2E7D32;
+    --verde:        #2E7D32;
   --verde-light:  #43A047;
-  --preto:        #111111;
-  --bg:           #0f0f0f;
-  --bg2:          #181818;
-  --bg3:          #222222;
-  --borda:        #2e2e2e;
-  --texto:        #e8e8e8;
-  --texto2:       #999999;
+  --bg:           #F3F8FD;
+  --bg2:          #FFFFFF;
+  --bg3:          #F7FAFD;
+  --borda:        #DCE7F2;
+  --texto:        #1E2B3A;
+  --texto2:       #4B5E73;
+  color-scheme: light;
 }
 
 * {
@@ -38,7 +37,7 @@ body {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--borda); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #444; }
+::-webkit-scrollbar-thumb:hover { background: #B9CFE6; }
 
 /* Utilitários MIS */
 @layer components {
@@ -47,56 +46,62 @@ body {
   }
 
   .mis-input {
-    @apply w-full bg-mis-bg3 border border-mis-borda text-mis-texto
-           rounded-lg px-3 py-2 text-sm font-poppins outline-none
+    @apply w-full bg-white border border-mis-borda text-mis-texto
+           rounded-lg px-3 py-2.5 text-sm font-poppins outline-none
            transition-colors duration-150
-           focus:border-amarelo placeholder:text-mis-texto2;
+           focus:border-amarelo focus:ring-2 focus:ring-amarelo/25
+           placeholder:text-mis-texto2/70;
   }
 
+  /* Rótulos dos campos: texto normal, legível (sem caixa-alta miúda) */
   .mis-label {
-    @apply block text-xs font-semibold uppercase tracking-widest
-           text-mis-texto2 mb-1.5;
+    @apply block text-[13px] font-medium text-mis-texto mb-1.5;
   }
 
   .btn-primary {
-    @apply bg-amarelo text-black font-bold text-sm px-4 py-2
+    @apply bg-amarelo text-white font-bold text-sm px-4 py-2
            rounded-lg transition-colors duration-150
            hover:bg-amarelo-dark active:scale-95 cursor-pointer;
   }
 
   .btn-secondary {
-    @apply bg-mis-bg3 border border-mis-borda text-mis-texto2
+    @apply bg-white border border-mis-borda text-mis-texto
            font-semibold text-sm px-4 py-2 rounded-lg
            transition-colors duration-150
-           hover:border-mis-texto hover:text-mis-texto cursor-pointer;
+           hover:border-azul/40 hover:bg-mis-bg3 cursor-pointer;
   }
 
   .btn-danger {
-    @apply bg-red-900/30 border border-red-800 text-red-400
+    @apply bg-red-50 border border-red-200 text-red-700
            font-semibold text-sm px-4 py-2 rounded-lg
            transition-colors duration-150
-           hover:bg-red-800/40 cursor-pointer;
+           hover:bg-red-100 cursor-pointer;
   }
 
   .badge {
     @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold;
   }
 
-  .badge-amarelo { @apply badge bg-amarelo/20 text-amarelo; }
-  .badge-azul    { @apply badge bg-azul/20 text-azul-light; }
-  .badge-verde   { @apply badge bg-verde/20 text-verde-light; }
-  .badge-marrom  { @apply badge bg-marrom/20 text-marrom-light; }
-  .badge-red     { @apply badge bg-red-900/30 text-red-400; }
-  .badge-gray    { @apply badge bg-mis-bg3 text-mis-texto2; }
+  /* Cores com significado fixo:
+     verde = ativo/presente · vermelho = falta/erro · azul = rematrícula/info
+     amarelo = destaque/ação · cinza = inativo */
+  .badge-amarelo { @apply badge bg-amarelo/20 text-amarelo-texto; }
+  .badge-azul    { @apply badge bg-azul/15 text-azul-dark; }
+  .badge-verde   { @apply badge bg-verde/15 text-verde; }
+  .badge-marrom  { @apply badge bg-marrom/15 text-marrom; }
+  .badge-red     { @apply badge bg-red-100 text-red-700; }
+  .badge-gray    { @apply badge bg-stone-200/70 text-mis-texto2; }
 
+  /* Menu lateral azul-claro */
   .sidebar-item {
     @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm
-           text-mis-texto2 font-medium transition-all duration-150
-           hover:bg-mis-bg3 hover:text-mis-texto cursor-pointer;
+           text-sertao-suave font-medium transition-all duration-150
+           border border-transparent
+           hover:bg-white hover:text-sertao-claro cursor-pointer;
   }
 
   .sidebar-item.active {
-    @apply bg-amarelo/10 text-amarelo border border-amarelo/20;
+    @apply bg-amarelo text-white font-semibold border-amarelo shadow-sm;
   }
 
   .page-title {
@@ -128,5 +133,8 @@ body {
   to   { opacity: 1; transform: translateX(0); }
 }
 
-.animate-fade-in  { animation: fadeIn 0.2s ease forwards; }
-.animate-slide-in { animation: slideIn 0.2s ease forwards; }
+/* "backwards" (e não "forwards"): ao terminar, o elemento fica sem transform.
+   Um transform que fica "preso" no <main> faz os modais (position: fixed)
+   abrirem deslocados, presos à área do conteúdo em vez da tela inteira. */
+.animate-fade-in  { animation: fadeIn 0.2s ease backwards; }
+.animate-slide-in { animation: slideIn 0.2s ease backwards; }

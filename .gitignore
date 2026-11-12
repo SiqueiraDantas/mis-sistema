@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 .env
 .env.local
+# Arquivos temporários da CLI do Supabase
+supabase/.temp/

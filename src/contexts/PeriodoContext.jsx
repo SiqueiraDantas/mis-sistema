@@ -7,11 +7,11 @@ import {
   useState,
 } from 'react'
 import { useAuth } from './AuthContext'
+import { PERIODO_ATUAL, PERIODOS_DISPONIVEIS } from '../config/periodo'
 
 const PeriodoContext = createContext(null)
 
-export const PERIODO_ATUAL = '2026.2'
-export const PERIODOS_DISPONIVEIS = ['2026.2', '2026.1']
+export { PERIODO_ATUAL, PERIODOS_DISPONIVEIS }
 
 const STORAGE_KEY = 'mis-periodo-letivo'
 
@@ -23,6 +23,7 @@ export function PeriodoProvider({ children }) {
 
   useEffect(() => {
     if (!podeTrocarPeriodo) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPeriodoLetivoState(PERIODO_ATUAL)
       return
     }
@@ -77,6 +78,7 @@ export function PeriodoProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function usePeriodo() {
   const context = useContext(PeriodoContext)
 

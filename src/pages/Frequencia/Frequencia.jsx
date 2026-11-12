@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useAuth } from '../../contexts/AuthContext'
+import { useDialogo } from '../../components/ui/Dialogos'
 import { supabase } from '../../services/supabase'
 import {
   Calendar,
@@ -12,6 +12,7 @@ import {
   CheckCircle,
   BookOpen
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL, PERIODO_ATUAL } from '../../config/periodo'
 
 const MESES = [
   'Janeiro',
@@ -28,10 +29,9 @@ const MESES = [
   'Dezembro'
 ]
 
-const ANO_ATUAL = new Date().getFullYear()
+const ANO_ATUAL = ANO_LETIVO_ATUAL
 
 // Período letivo que será utilizado nesta página
-const PERIODO_ATUAL = '2026.2'
 
 const STATUS_CONFIG = {
   presente: {
@@ -50,7 +50,7 @@ const STATUS_CONFIG = {
 
   justificado: {
     label: 'J',
-    cor: 'bg-amarelo text-black',
+    cor: 'bg-amarelo text-white',
     borda: 'border-amarelo',
     hover: 'hover:bg-amarelo/80'
   },
@@ -202,7 +202,7 @@ function ModalAula({
 
 
   return (
-    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-mis-sombra/50 z-50 flex items-center justify-center p-4">
 
       <div className="bg-mis-bg2 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-mis-borda shadow-2xl">
 
@@ -250,13 +250,13 @@ function ModalAula({
             {
               label: 'Faltas',
               valor: ausentes,
-              cor: 'text-red-400'
+              cor: 'text-red-700'
             },
 
             {
               label: 'Justif.',
               valor: justificados,
-              cor: 'text-amarelo'
+              cor: 'text-amarelo-texto'
             }
 
           ].map((item, index) => (
@@ -461,7 +461,7 @@ function ModalAula({
         {/* Erro */}
         {erro && (
 
-          <p className="text-xs text-red-400 px-5 pb-2">
+          <p className="text-xs text-red-700 px-5 pb-2">
             {erro}
           </p>
 
@@ -527,6 +527,8 @@ function ModalAula({
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Frequencia() {
+  const { avisar, confirmar } = useDialogo()
+
 
   const [turmas, setTurmas] = useState([])
 
@@ -1107,7 +1109,7 @@ export default function Frequencia() {
 
             <Users
               size={16}
-              className="text-azul"
+              className="text-azul-dark"
             />
 
             <span className="text-sm text-mis-texto">
@@ -1141,7 +1143,7 @@ export default function Frequencia() {
 
           {alunos.length === 0 && (
 
-            <span className="text-xs text-amarelo">
+            <span className="text-xs text-amarelo-texto">
 
               Vá em Turmas → Alunos para vincular
 
@@ -1168,14 +1170,14 @@ export default function Frequencia() {
           {
             label: 'Faltas',
             valor: totalFaltas,
-            cor: 'text-red-400',
-            bg: 'bg-red-900/20'
+            cor: 'text-red-700',
+            bg: 'bg-red-50'
           },
 
           {
             label: 'Justif.',
             valor: totalJustif,
-            cor: 'text-amarelo',
+            cor: 'text-amarelo-texto',
             bg: 'bg-amarelo/10'
           }
 
@@ -1317,7 +1319,7 @@ export default function Frequencia() {
 
           <Loader
             size={20}
-            className="animate-spin text-amarelo"
+            className="animate-spin text-amarelo-texto"
           />
 
         </div>
@@ -1502,9 +1504,10 @@ export default function Frequencia() {
                           onClick={async () => {
 
                             if (
-                              !confirm(
-                                `Excluir frequência do dia ${dataFmt}?`
-                              )
+                              !(await confirmar(
+                                `Excluir frequência do dia ${dataFmt}?`,
+                                { titulo: 'Excluir frequência', textoConfirmar: 'Excluir', perigo: true }
+                              ))
                             ) {
                               return
                             }
@@ -1542,8 +1545,9 @@ export default function Frequencia() {
                                 error
                               )
 
-                              alert(
-                                'Erro ao excluir frequência.'
+                              avisar(
+                                'Erro ao excluir frequência.',
+                                'erro'
                               )
 
                               return
@@ -1555,7 +1559,7 @@ export default function Frequencia() {
 
                           }}
 
-                          className="text-xs px-2.5 py-1 rounded-lg border border-red-900/40 text-red-400 hover:bg-red-900/20 transition"
+                          className="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 transition"
                         >
 
                           Excluir
@@ -1582,9 +1586,9 @@ export default function Frequencia() {
                       </span>
 
 
-                      <span className="flex items-center gap-1.5 text-red-400 font-semibold">
+                      <span className="flex items-center gap-1.5 text-red-700 font-semibold">
 
-                        <span className="w-5 h-5 rounded-md bg-red-900/20 flex items-center justify-center font-black">
+                        <span className="w-5 h-5 rounded-md bg-red-50 flex items-center justify-center font-black">
 
                           F
 
@@ -1595,7 +1599,7 @@ export default function Frequencia() {
                       </span>
 
 
-                      <span className="flex items-center gap-1.5 text-amarelo font-semibold">
+                      <span className="flex items-center gap-1.5 text-amarelo-texto font-semibold">
 
                         <span className="w-5 h-5 rounded-md bg-amarelo/20 flex items-center justify-center font-black">
 

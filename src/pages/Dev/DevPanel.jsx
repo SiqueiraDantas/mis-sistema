@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useDialogo } from '../../components/ui/Dialogos'
 import { supabase } from '../../services/supabase'
 import {
   Activity, Users, AlertTriangle, RefreshCw,
@@ -7,28 +8,29 @@ import {
   GraduationCap, Music, ClipboardList, Search,
   Mail, AlertCircle, LogIn, BarChart3
 } from 'lucide-react'
+import { ANO_LETIVO_ATUAL } from '../../config/periodo'
 
-const ANO_ATUAL = new Date().getFullYear()
+const ANO_ATUAL = ANO_LETIVO_ATUAL
 
 function StatusIndicator({ ok, label }) {
   return (
     <div className="flex items-center gap-2">
       {ok ? (
-        <CheckCircle size={14} className="text-verde-light" />
+        <CheckCircle size={14} className="text-verde" />
       ) : (
-        <XCircle size={14} className="text-red-400" />
+        <XCircle size={14} className="text-red-700" />
       )}
-      <span className={`text-xs ${ok ? 'text-verde-light' : 'text-red-400'}`}>{label}</span>
+      <span className={`text-xs ${ok ? 'text-verde' : 'text-red-700'}`}>{label}</span>
     </div>
   )
 }
 
 function CardStat({ icon: Icon, label, valor, cor = 'amarelo' }) {
   const cores = {
-    amarelo: 'bg-amarelo/10 border-amarelo/20 text-amarelo',
-    azul: 'bg-azul/10 border-azul/20 text-azul-light',
-    verde: 'bg-verde/10 border-verde/20 text-verde-light',
-    red: 'bg-red-900/20 border-red-800/30 text-red-400',
+    amarelo: 'bg-amarelo/10 border-amarelo/20 text-amarelo-texto',
+    azul: 'bg-azul/10 border-azul/20 text-azul-dark',
+    verde: 'bg-verde/10 border-verde/20 text-verde',
+    red: 'bg-red-50 border-red-200 text-red-700',
   }
 
   return (
@@ -67,6 +69,8 @@ function BarraSimples({ label, valor, max, cor = 'amarelo' }) {
 }
 
 export default function DevPanel() {
+  const { avisar } = useDialogo()
+
   const [stats, setStats] = useState(null)
   const [usuarios, setUsuarios] = useState([])
   const [logs, setLogs] = useState([])
@@ -338,7 +342,7 @@ export default function DevPanel() {
       setNovoPerfil('')
     } catch (e) {
       console.error('Erro ao alterar perfil:', e)
-      alert('Erro ao alterar perfil: ' + e.message)
+      avisar('Erro ao alterar perfil: ' + e.message, 'erro')
     } finally {
       setSalvando(false)
     }
@@ -358,7 +362,7 @@ export default function DevPanel() {
       setTimeout(() => setResetSucesso(null), 5000)
     } catch (e) {
       console.error('Erro ao enviar reset:', e)
-      alert('Erro ao enviar email de redefinição: ' + e.message)
+      avisar('Erro ao enviar email de redefinição: ' + e.message, 'erro')
     } finally {
       setEnviandoReset(null)
     }
@@ -401,7 +405,7 @@ export default function DevPanel() {
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Terminal size={20} className="text-amarelo" />
+            <Terminal size={20} className="text-amarelo-texto" />
             <h1 className="page-title">Painel Dev</h1>
           </div>
           <p className="text-mis-texto2 text-sm mt-1">
@@ -422,7 +426,7 @@ export default function DevPanel() {
         <div className="mis-card">
           <button onClick={() => toggleSecao('alertas')} className="w-full flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <AlertCircle size={16} className="text-amarelo" />
+              <AlertCircle size={16} className="text-amarelo-texto" />
               <h2 className="text-sm font-bold text-mis-texto">Alertas</h2>
               {alertas.some(a => a.tipo !== 'success') && (
                 <span className="w-2 h-2 bg-red-400 rounded-full animate-pulse" />
@@ -435,10 +439,10 @@ export default function DevPanel() {
             <div className="mt-4 space-y-2">
               {alertas.map((alerta, i) => {
                 const estilos = {
-                  error: 'bg-red-900/15 border-red-800/30 text-red-400',
-                  warning: 'bg-amarelo/10 border-amarelo/20 text-amarelo',
-                  info: 'bg-azul/10 border-azul/20 text-azul-light',
-                  success: 'bg-verde/10 border-verde/20 text-verde-light',
+                  error: 'bg-red-50 border-red-200 text-red-700',
+                  warning: 'bg-amarelo/10 border-amarelo/20 text-amarelo-texto',
+                  info: 'bg-azul/10 border-azul/20 text-azul-dark',
+                  success: 'bg-verde/10 border-verde/20 text-verde',
                 }
                 const icones = {
                   error: <XCircle size={14} />,
@@ -465,7 +469,7 @@ export default function DevPanel() {
       <div className="mis-card">
         <button onClick={() => toggleSecao('saude')} className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Activity size={16} className="text-amarelo" />
+            <Activity size={16} className="text-amarelo-texto" />
             <h2 className="text-sm font-bold text-mis-texto">Saúde do Sistema</h2>
           </div>
           {secaoAberta.saude ? <ChevronUp size={16} className="text-mis-texto2" /> : <ChevronDown size={16} className="text-mis-texto2" />}
@@ -481,23 +485,23 @@ export default function DevPanel() {
             ) : healthStatus && (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className={`p-3 rounded-lg border ${healthStatus.supabase.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-900/10 border-red-800/30'}`}>
+                  <div className={`p-3 rounded-lg border ${healthStatus.supabase.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-50 border-red-200'}`}>
                     <div className="flex items-center gap-2 mb-2">
-                      <Database size={14} className={healthStatus.supabase.ok ? 'text-verde-light' : 'text-red-400'} />
+                      <Database size={14} className={healthStatus.supabase.ok ? 'text-verde' : 'text-red-700'} />
                       <span className="text-xs font-semibold text-mis-texto">Supabase</span>
                     </div>
                     <StatusIndicator ok={healthStatus.supabase.ok} label={healthStatus.supabase.ok ? `Conectado (${healthStatus.supabase.tempo}ms)` : healthStatus.supabase.erro} />
                   </div>
-                  <div className={`p-3 rounded-lg border ${healthStatus.auth.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-900/10 border-red-800/30'}`}>
+                  <div className={`p-3 rounded-lg border ${healthStatus.auth.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-50 border-red-200'}`}>
                     <div className="flex items-center gap-2 mb-2">
-                      <Shield size={14} className={healthStatus.auth.ok ? 'text-verde-light' : 'text-red-400'} />
+                      <Shield size={14} className={healthStatus.auth.ok ? 'text-verde' : 'text-red-700'} />
                       <span className="text-xs font-semibold text-mis-texto">Autenticação</span>
                     </div>
                     <StatusIndicator ok={healthStatus.auth.ok} label={healthStatus.auth.info} />
                   </div>
-                  <div className={`p-3 rounded-lg border ${healthStatus.rls.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-900/10 border-red-800/30'}`}>
+                  <div className={`p-3 rounded-lg border ${healthStatus.rls.ok ? 'bg-verde/5 border-verde/20' : 'bg-red-50 border-red-200'}`}>
                     <div className="flex items-center gap-2 mb-2">
-                      <Key size={14} className={healthStatus.rls.ok ? 'text-verde-light' : 'text-red-400'} />
+                      <Key size={14} className={healthStatus.rls.ok ? 'text-verde' : 'text-red-700'} />
                       <span className="text-xs font-semibold text-mis-texto">RLS</span>
                     </div>
                     <StatusIndicator ok={healthStatus.rls.ok} label={healthStatus.rls.info} />
@@ -509,7 +513,7 @@ export default function DevPanel() {
                     {Object.entries(healthStatus.tabelas).map(([tabela, info]) => (
                       <div key={tabela} className="flex items-center justify-between p-2 rounded-lg bg-mis-bg3 border border-mis-borda">
                         <span className="text-xs text-mis-texto font-mono">{tabela}</span>
-                        <span className={`text-xs font-bold ${info.ok ? 'text-verde-light' : 'text-red-400'}`}>
+                        <span className={`text-xs font-bold ${info.ok ? 'text-verde' : 'text-red-700'}`}>
                           {info.ok ? info.count : 'ERR'}
                         </span>
                       </div>
@@ -526,7 +530,7 @@ export default function DevPanel() {
       <div className="mis-card">
         <button onClick={() => toggleSecao('stats')} className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Database size={16} className="text-amarelo" />
+            <Database size={16} className="text-amarelo-texto" />
             <h2 className="text-sm font-bold text-mis-texto">Estatísticas</h2>
           </div>
           {secaoAberta.stats ? <ChevronUp size={16} className="text-mis-texto2" /> : <ChevronDown size={16} className="text-mis-texto2" />}
@@ -551,7 +555,7 @@ export default function DevPanel() {
         <div className="mis-card">
           <button onClick={() => toggleSecao('graficos')} className="w-full flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BarChart3 size={16} className="text-amarelo" />
+              <BarChart3 size={16} className="text-amarelo-texto" />
               <h2 className="text-sm font-bold text-mis-texto">Alunos por Oficina</h2>
             </div>
             {secaoAberta.graficos ? <ChevronUp size={16} className="text-mis-texto2" /> : <ChevronDown size={16} className="text-mis-texto2" />}
@@ -577,7 +581,7 @@ export default function DevPanel() {
       <div className="mis-card">
         <button onClick={() => toggleSecao('logins')} className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <LogIn size={16} className="text-amarelo" />
+            <LogIn size={16} className="text-amarelo-texto" />
             <h2 className="text-sm font-bold text-mis-texto">Últimos Logins</h2>
             <span className="badge badge-gray">{loginLogs.length}</span>
           </div>
@@ -655,7 +659,7 @@ export default function DevPanel() {
       <div className="mis-card">
         <button onClick={() => toggleSecao('usuarios')} className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <UserCog size={16} className="text-amarelo" />
+            <UserCog size={16} className="text-amarelo-texto" />
             <h2 className="text-sm font-bold text-mis-texto">Gerenciamento de Usuários</h2>
             <span className="badge badge-gray">{usuarios.length}</span>
           </div>
@@ -678,7 +682,7 @@ export default function DevPanel() {
               {usuariosFiltrados.map(user => (
                 <div key={user.id} className="flex items-center gap-3 p-3 rounded-lg bg-mis-bg3 border border-mis-borda">
                   <div className="w-8 h-8 rounded-full bg-amarelo/10 border border-amarelo/20 flex items-center justify-center flex-shrink-0">
-                    <span className="text-amarelo font-bold text-xs">
+                    <span className="text-amarelo-texto font-bold text-xs">
                       {(user.nome || user.email || '?').charAt(0).toUpperCase()}
                     </span>
                   </div>
@@ -705,7 +709,7 @@ export default function DevPanel() {
                       <button
                         onClick={() => alterarPerfil(user.id)}
                         disabled={!novoPerfil || salvando}
-                        className="px-2 py-1 rounded text-xs font-semibold bg-verde/20 border border-verde/40 text-verde-light hover:bg-verde/30 disabled:opacity-50"
+                        className="px-2 py-1 rounded text-xs font-semibold bg-verde/20 border border-verde/40 text-verde hover:bg-verde/30 disabled:opacity-50"
                       >
                         {salvando ? '...' : 'OK'}
                       </button>
@@ -731,7 +735,7 @@ export default function DevPanel() {
                         disabled={enviandoReset === user.email}
                         className={`p-1 rounded transition-colors ${
                           resetSucesso === user.email
-                            ? 'text-verde-light'
+                            ? 'text-verde'
                             : 'text-mis-texto2 hover:text-mis-texto hover:bg-mis-borda/30'
                         }`}
                         title="Enviar email de redefinição de senha"
@@ -765,7 +769,7 @@ export default function DevPanel() {
       <div className="mis-card">
         <button onClick={() => toggleSecao('logs')} className="w-full flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <AlertTriangle size={16} className="text-amarelo" />
+            <AlertTriangle size={16} className="text-amarelo-texto" />
             <h2 className="text-sm font-bold text-mis-texto">Logs de Atividades</h2>
             <span className="badge badge-gray">{logs.length}</span>
           </div>
@@ -784,9 +788,9 @@ export default function DevPanel() {
               <div className="space-y-1 max-h-96 overflow-y-auto">
                 {logs.map((log, i) => {
                   const acaoIcon = {
-                    INSERT: <span className="text-verde-light text-xs font-bold">+</span>,
-                    UPDATE: <span className="text-amarelo text-xs font-bold">~</span>,
-                    DELETE: <span className="text-red-400 text-xs font-bold">−</span>,
+                    INSERT: <span className="text-verde text-xs font-bold">+</span>,
+                    UPDATE: <span className="text-amarelo-texto text-xs font-bold">~</span>,
+                    DELETE: <span className="text-red-700 text-xs font-bold">−</span>,
                   }
                   const acaoLabel = {
                     INSERT: 'Criou',
@@ -803,7 +807,7 @@ export default function DevPanel() {
                         <p className="text-xs text-mis-texto">
                           <span className="font-semibold">{acaoLabel[log.acao] || log.acao}</span>
                           {' '}em{' '}
-                          <span className="font-mono text-amarelo">{log.tabela}</span>
+                          <span className="font-mono text-amarelo-texto">{log.tabela}</span>
                         </p>
                         <p className="text-xs text-mis-texto2 font-mono mt-0.5">
                           {log.created_at ? new Date(log.created_at).toLocaleString('pt-BR') : ''}

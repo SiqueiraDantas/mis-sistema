@@ -1,257 +1,196 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { autenticar, buscarTodas, corsHeaders, jsonResponse, podeAcessarTurma } from '../_shared/auth.ts'
+import { chamarClaude, EXEMPLO_EMENTA, SISTEMA_PLANOS } from '../_shared/ia.ts'
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+// Monta os DADOS do Plano de Curso (no modelo do Período VIII).
+// O Word e o PDF são gerados no navegador a partir destes dados.
+//
+// Regra: só entram as datas em que houve CHAMADA (frequência registrada)
+// para a turma no período. Para cada data, usa o registro da aula do professor.
+
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+
+function horasEntre(inicio?: string, fim?: string): number | null {
+  const m1 = String(inicio || '').match(/^(\d{1,2}):(\d{2})/)
+  const m2 = String(fim || '').match(/^(\d{1,2}):(\d{2})/)
+  if (!m1 || !m2) return null
+  const min = (Number(m2[1]) * 60 + Number(m2[2])) - (Number(m1[1]) * 60 + Number(m1[2]))
+  return min > 0 ? min / 60 : null
 }
 
-function esc(s: string): string {
-  if (!s) return ''
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '</w:t><w:br/><w:t xml:space="preserve">')
-}
-
-const FONT = 'Montserrat'
-
-function rpr(bold: boolean, sz: number): string {
-  const b = bold ? `<w:b w:val="1"/><w:bCs w:val="1"/>` : ''
-  return `<w:rPr><w:rFonts w:ascii="${FONT}" w:cs="${FONT}" w:hAnsi="${FONT}"/>${b}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>`
-}
-
-function cell(text: string, span: number, bold: boolean, sz: number, shade?: string): string {
-  const gs = span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''
-  const shd = shade ? `<w:shd w:fill="${shade}" w:val="clear"/>` : ''
-  return `<w:tc><w:tcPr>${gs}${shd}</w:tcPr>
-    <w:p><w:pPr><w:widowControl w:val="0"/><w:spacing w:line="240" w:lineRule="auto"/></w:pPr>
-    <w:r>${rpr(bold, sz)}<w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>
-  </w:tc>`
-}
-
-function cellTwoLines(label: string, value: string, span: number, shade?: string): string {
-  const gs = span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''
-  const shd = shade ? `<w:shd w:fill="${shade}" w:val="clear"/>` : ''
-  return `<w:tc><w:tcPr>${gs}${shd}</w:tcPr>
-    <w:p><w:pPr><w:widowControl w:val="0"/><w:spacing w:line="240" w:lineRule="auto"/></w:pPr>
-    <w:r>${rpr(true, 16)}<w:t xml:space="preserve">${esc(label)}</w:t></w:r></w:p>
-    <w:p><w:pPr><w:widowControl w:val="0"/><w:spacing w:line="240" w:lineRule="auto"/></w:pPr>
-    <w:r>${rpr(false, 20)}<w:t xml:space="preserve">${esc(value)}</w:t></w:r></w:p>
-  </w:tc>`
-}
-
-function row(height: number, ...cells: string[]): string {
-  return `<w:tr>
-    <w:trPr><w:cantSplit w:val="0"/><w:trHeight w:val="${height}" w:hRule="atLeast"/></w:trPr>
-    ${cells.join('')}
-  </w:tr>`
-}
-
-// Tabela principal com 6 colunas: 1230 | 2145 | 2340 | 1365 | 1185 | 1350 = 9615
-function buildDocx(data: any): any {
-  const { turma, professor, planos, dataInicio, dataFim } = data
-  const nomeCurso = turma?.oficinas?.nome || turma?.nome || ''
-  const nomeProfessor = (professor?.nome || '').toUpperCase()
-  const emailProfessor = professor?.email_contato || professor?.email || ''
-  const telProfessor = professor?.telefone || ''
-  const miniCurriculo = professor?.mini_curriculo || ''
-  const vagas = String(turma?.vagas || '')
-  const horario = turma?.horario_inicio ? String(turma.horario_inicio).slice(0, 5) + 'h' : ''
-  const cargaHoraria = (planos.length * 1.5).toFixed(1) + ' h/a'
-  const planoMensal = planos.find((p: any) => p.plano_mensal)?.plano_mensal || ''
-
-  const fmtDate = (d: string) => {
-    const [y, m, dd] = d.split('-')
-    return `${dd}/${m}/${y}`
-  }
-
-  const W = 9615
-  const tblBorders = `<w:tblBorders>
-    <w:top w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-    <w:left w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-    <w:bottom w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-    <w:right w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-    <w:insideH w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-    <w:insideV w:color="000000" w:space="0" w:sz="8" w:val="single"/>
-  </w:tblBorders>`
-
-  // Tabela principal cabecalho (6 cols)
-  const tblGrid6 = `<w:tblGrid>
-    <w:gridCol w:w="1230"/><w:gridCol w:w="2145"/><w:gridCol w:w="2340"/>
-    <w:gridCol w:w="1365"/><w:gridCol w:w="1185"/><w:gridCol w:w="1350"/>
-  </w:tblGrid>`
-
-  const tblCabecalho = `<w:tbl>
-    <w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:jc w:val="center"/>${tblBorders}<w:tblLayout w:type="fixed"/></w:tblPr>
-    ${tblGrid6}
-    ${row(360,
-      cell('ENTIDADE:', 1, true, 16, 'efefef'),
-      cell('ASSOCIACAO MUSICAL DE MADALENA', 5, false, 24)
-    )}
-    ${row(360,
-      cell('PROJETO:', 1, true, 16, 'efefef'),
-      cell('MADE IN SERTAO - ESCOLA DE MUSICA DE MADALENA', 5, false, 24)
-    )}
-    ${row(630,
-      cell('NOME DO CURSO:', 1, true, 16, 'efefef'),
-      cell(nomeCurso, 2, false, 24),
-      cell(`VAGAS: ${vagas}`, 1, false, 20, 'efefef'),
-      cell('CARGA HORARIA:', 1, true, 16, 'efefef'),
-      cell(cargaHoraria, 1, false, 24)
-    )}
-    ${row(360,
-      cell('DATA:', 1, true, 16, 'efefef'),
-      cell(`${fmtDate(dataInicio)}`, 2, false, 24),
-      cell('', 1, false, 16),
-      cell('HORARIO:', 1, true, 16, 'efefef'),
-      cell(horario, 1, false, 24)
-    )}
-    ${row(480,
-      cellTwoLines('NOME DO PROFESSOR (A):', nomeProfessor, 2, 'efefef'),
-      cellTwoLines('E-MAIL:', emailProfessor, 2, 'efefef'),
-      cellTwoLines('TELEFONE:', telProfessor, 2, 'efefef')
-    )}
-  </w:tbl>`
-
-  // Tabela mini curriculo (1 col)
-  const tblGrid1 = `<w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>`
-
-  const tblCurriculo = `<w:tbl>
-    <w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:jc w:val="center"/>${tblBorders}<w:tblLayout w:type="fixed"/></w:tblPr>
-    ${tblGrid1}
-    ${row(360, cell('MINI CURRICULO DO PROFESSOR:', 1, true, 16, 'efefef'))}
-    ${row(600, cell(miniCurriculo || ' ', 1, false, 20))}
-  </w:tbl>`
-
-  // Tabela plano mensal
-  const tblPlanoMensal = planoMensal ? `<w:tbl>
-    <w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:jc w:val="center"/>${tblBorders}<w:tblLayout w:type="fixed"/></w:tblPr>
-    ${tblGrid1}
-    ${row(360, cell(`Plano Mensal - ${nomeCurso}`, 1, true, 18, 'efefef'))}
-    ${row(600, cell(planoMensal, 1, false, 18))}
-  </w:tbl>` : ''
-
-  // Tabela aulas (4 cols)
-  const tblGrid4 = `<w:tblGrid>
-    <w:gridCol w:w="1400"/><w:gridCol w:w="2738"/><w:gridCol w:w="2738"/><w:gridCol w:w="2739"/>
-  </w:tblGrid>`
-
-  const aulaRows = planos.map((pl: any) =>
-    row(360,
-      cell(fmtDate(pl.data_aula), 1, false, 18),
-      cell(pl.conteudo || '', 1, false, 18),
-      cell(pl.metodologia || '', 1, false, 18),
-      cell(pl.materiais || '', 1, false, 18)
-    )
-  ).join('')
-
-  const tblAulas = `<w:tbl>
-    <w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:jc w:val="center"/>${tblBorders}<w:tblLayout w:type="fixed"/></w:tblPr>
-    ${tblGrid4}
-    ${row(360,
-      cell('DATA:', 1, true, 16, 'efefef'),
-      cell('CONTEUDO:', 1, true, 16, 'efefef'),
-      cell('METODOLOGIA DA AULA:', 1, true, 16, 'efefef'),
-      cell('NECESSIDADES TECNICAS / MATERIAIS', 1, true, 16, 'efefef')
-    )}
-    ${aulaRows}
-  </w:tbl>`
-
-  // Tabela assinaturas
-  const tblGrid2 = `<w:tblGrid><w:gridCol w:w="4807"/><w:gridCol w:w="4808"/></w:tblGrid>`
-  const tblAssina = `<w:tbl>
-    <w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:jc w:val="center"/>
-      <w:tblBorders>
-        <w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>
-        <w:insideH w:val="none"/><w:insideV w:val="none"/>
-      </w:tblBorders>
-    </w:tblPr>
-    ${tblGrid2}
-    <w:tr>
-      <w:tc><w:tcPr><w:tcBorders><w:top w:color="000000" w:sz="8" w:val="single"/></w:tcBorders></w:tcPr>
-        <w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>${rpr(true, 18)}<w:t>PROFESSOR(A)</w:t></w:r></w:p></w:tc>
-      <w:tc><w:tcPr><w:tcBorders><w:top w:color="000000" w:sz="8" w:val="single"/></w:tcBorders></w:tcPr>
-        <w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>${rpr(true, 18)}<w:t>COORDENACAO PEDAGOGICA</w:t></w:r></w:p></w:tc>
-    </w:tr>
-  </w:tbl>`
-
-  const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
-
-  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-  xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:body>
-  <w:p><w:pPr><w:keepNext w:val="1"/><w:jc w:val="center"/><w:spacing w:line="360" w:lineRule="auto"/></w:pPr>
-    <w:r><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}"/><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>
-    <w:t>PLANO DE CURSO</w:t></w:r></w:p>
-  ${tblCabecalho}
-  <w:p><w:pPr><w:spacing w:after="80"/></w:pPr></w:p>
-  ${tblCurriculo}
-  <w:p><w:pPr><w:spacing w:after="80"/></w:pPr></w:p>
-  ${tblPlanoMensal}
-  ${tblPlanoMensal ? '<w:p><w:pPr><w:spacing w:after="80"/></w:pPr></w:p>' : ''}
-  ${tblAulas}
-  <w:p><w:pPr><w:spacing w:after="80"/></w:pPr></w:p>
-  <w:p><w:pPr><w:jc w:val="center"/></w:pPr>
-    <w:r><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}"/><w:sz w:val="18"/></w:rPr>
-    <w:t>Madalena, ${hoje}</w:t></w:r></w:p>
-  <w:p><w:pPr><w:spacing w:after="720"/></w:pPr></w:p>
-  ${tblAssina}
-  <w:sectPr>
-    <w:pgSz w:w="11906" w:h="16838"/>
-    <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/>
-  </w:sectPr>
-</w:body>
-</w:document>`
-
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>`
-
-  const relsMain = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`
-
-  const wordRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-</Relationships>`
-
-  return { docXml, contentTypes, relsMain, wordRels }
-}
-
-serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  try {
-    const { turma_id, professor_id, data_inicio, data_fim } = await req.json()
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
-    const [{ data: turma }, { data: professor }, { data: planos }] = await Promise.all([
-      supabase.from('turmas').select('*, oficinas(nome)').eq('id', turma_id).single(),
-      supabase.from('profiles').select('*').eq('id', professor_id).single(),
-      supabase.from('planos_aula').select('*').eq('turma_id', turma_id)
-        .gte('data_aula', data_inicio).lte('data_aula', data_fim).order('data_aula'),
-    ])
-    if (!planos || planos.length === 0) {
-      return new Response(JSON.stringify({ erro: 'Nenhum plano encontrado no periodo selecionado' }), {
-        status: 400, headers: { ...cors, 'Content-Type': 'application/json' }
-      })
+function linhasUnicas(textos: string[]): string[] {
+  const vistas = new Set<string>()
+  const linhas: string[] = []
+  for (const t of textos) {
+    for (const l of String(t || '').split(/\n+/).map(s => s.trim()).filter(Boolean)) {
+      const chave = l.toLowerCase()
+      if (!vistas.has(chave)) {
+        vistas.add(chave)
+        linhas.push(l)
+      }
     }
-    const result = buildDocx({ turma, professor, planos, dataInicio: data_inicio, dataFim: data_fim })
-    return new Response(JSON.stringify({ ...result, ok: true }), {
-      headers: { ...cors, 'Content-Type': 'application/json' }
+  }
+  return linhas
+}
+
+async function escreverEmenta(curso: string, mes: string, aulas: { conteudo: string }[]): Promise<string[]> {
+  const conteudos = linhasUnicas(aulas.map(a => a.conteudo))
+  if (conteudos.length === 0) return []
+
+  const prompt = `${EXEMPLO_EMENTA}
+
+Escreva o "Plano Mensal — ${curso} (${mes})" no MESMO estilo do exemplo, resumindo o que foi trabalhado nas aulas do mês listadas abaixo.
+
+CONTEÚDOS DAS AULAS DE ${mes.toUpperCase()}:
+${conteudos.join('\n')}
+
+Regras: 4 a 6 parágrafos curtos (1 a 3 linhas cada), agrupando por tema (técnica, escalas/notas, ritmo e leitura, articulação, repertório, prática de conjunto). Use só o que está acima.
+Responda SOMENTE com os parágrafos, um por linha, sem título.`
+
+  try {
+    const texto = await chamarClaude(prompt, { maxTokens: 900, system: SISTEMA_PLANOS })
+    const paragrafos = texto
+      .split(/\n+/)
+      .map(s => s.replace(/^[-•*\d.)\s]+/, '').trim())
+      .filter(s => s && !/^plano mensal/i.test(s))
+    return paragrafos.length ? paragrafos : conteudos.slice(0, 6)
+  } catch {
+    // Sem IA: usa os próprios conteúdos registrados
+    return conteudos.slice(0, 8)
+  }
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req)
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+
+  const auth = await autenticar(req, ['professor', 'diretor', 'dev'])
+  if (!auth.ok) return auth.response
+
+  try {
+    const { turma_id, data_inicio, data_fim, gerar_ementas = true } = await req.json()
+
+    if (!turma_id || !data_inicio || !data_fim) {
+      return jsonResponse(req, { erro: 'turma_id, data_inicio e data_fim são obrigatórios' }, 400)
+    }
+
+    if (!(await podeAcessarTurma(auth, turma_id))) {
+      return jsonResponse(req, { erro: 'Sem permissão para esta turma.' }, 403)
+    }
+
+    const sb = auth.admin
+
+    const { data: turma, error: erroTurma } = await sb
+      .from('turmas')
+      .select('*, oficinas(nome)')
+      .eq('id', turma_id)
+      .single()
+
+    if (erroTurma || !turma) {
+      return jsonResponse(req, { erro: 'Turma não encontrada.' }, 404)
+    }
+
+    const [{ data: professor }, chamadas, planos] = await Promise.all([
+      turma.professor_id
+        ? sb.from('profiles').select('*').eq('id', turma.professor_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      buscarTodas<{ data_aula: string }>(() =>
+        sb.from('frequencias')
+          .select('data_aula')
+          .eq('turma_id', turma_id)
+          .not('data_aula', 'is', null)
+          .gte('data_aula', data_inicio)
+          .lte('data_aula', data_fim)
+          .order('data_aula')
+          .order('id'),
+      ),
+      buscarTodas<{ data_aula: string; conteudo: string; metodologia: string; materiais: string }>(() =>
+        sb.from('planos_aula')
+          .select('data_aula, conteudo, metodologia, materiais')
+          .eq('turma_id', turma_id)
+          .gte('data_aula', data_inicio)
+          .lte('data_aula', data_fim)
+          .order('data_aula')
+          .order('id'),
+      ),
+    ])
+
+    const datasChamada = [...new Set(chamadas.map(c => c.data_aula))].sort()
+
+    if (datasChamada.length === 0) {
+      return jsonResponse(req, { erro: 'Nenhuma chamada registrada para esta turma no período escolhido.' }, 400)
+    }
+
+    const planoPorData = new Map(planos.map(p => [p.data_aula, p]))
+
+    const aulas = datasChamada.map(data => {
+      const p = planoPorData.get(data)
+      return {
+        data,
+        conteudo: p?.conteudo || '',
+        metodologia: p?.metodologia || '',
+        materiais: p?.materiais || '',
+        registrada: Boolean(p?.conteudo),
+      }
     })
+
+    const aulasSemRegistro = aulas.filter(a => !a.registrada).map(a => a.data)
+    const registrosSemChamada = planos
+      .map(p => p.data_aula)
+      .filter(d => !datasChamada.includes(d))
+
+    const curso = turma?.oficinas?.nome
+      ? (turma.nome && turma.nome !== turma.oficinas.nome ? turma.nome : turma.oficinas.nome)
+      : (turma?.nome || '')
+
+    // Ementas: um "Plano Mensal" por mês do período
+    const porMes = new Map<string, typeof aulas>()
+    for (const a of aulas) {
+      const chave = a.data.slice(0, 7)
+      if (!porMes.has(chave)) porMes.set(chave, [])
+      porMes.get(chave)!.push(a)
+    }
+
+    const ementas = await Promise.all(
+      [...porMes.entries()].map(async ([chave, aulasMes]) => {
+        const mes = MESES[Number(chave.slice(5, 7)) - 1]
+        const registradas = aulasMes.filter(a => a.registrada)
+        return {
+          mes,
+          titulo: `Plano Mensal — ${curso} (${mes})`,
+          paragrafos: gerar_ementas
+            ? await escreverEmenta(curso, mes, registradas)
+            : linhasUnicas(registradas.map(a => a.conteudo)),
+        }
+      }),
+    )
+
+    const duracao = horasEntre(turma.horario_inicio, turma.horario_fim) ?? 1.5
+    const totalHoras = Math.round(aulas.length * duracao * 10) / 10
+
+    const dados = {
+      entidade: 'ASSOCIAÇÃO MUSICAL DE MADALENA',
+      projeto: 'MADE IN SERTÃO – ESCOLA DE MÚSICA DE MADALENA',
+      curso: curso.toUpperCase(),
+      vagas: turma.vagas ?? turma.capacidade ?? '',
+      cargaHoraria: `${String(totalHoras).replace('.', ',')} h/a`,
+      periodo: { inicio: data_inicio, fim: data_fim },
+      horario: {
+        inicio: turma.horario_inicio ? String(turma.horario_inicio).slice(0, 5) : '',
+        fim: turma.horario_fim ? String(turma.horario_fim).slice(0, 5) : '',
+      },
+      professor: {
+        nome: String(professor?.nome || '').toUpperCase(),
+        email: professor?.email_contato || professor?.email || '',
+        telefone: professor?.telefone || '',
+        miniCurriculo: professor?.mini_curriculo || '',
+      },
+      ementas,
+      aulas,
+      avisos: { aulasSemRegistro, registrosSemChamada },
+    }
+
+    return jsonResponse(req, { ok: true, dados })
   } catch (e) {
-    return new Response(JSON.stringify({ erro: String(e) }), {
-      status: 500, headers: { ...cors, 'Content-Type': 'application/json' }
-    })
+    return jsonResponse(req, { erro: e instanceof Error ? e.message : String(e) }, 500)
   }
 })

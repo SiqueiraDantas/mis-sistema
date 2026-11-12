@@ -1,3 +1,5 @@
+import { buscarTodasPaginas } from './paginacao.js'
+
 const STATUS_FALTA = 'ausente'
 
 export function calcularAlertasFaltas({ turmas, vinculos, frequencias, hoje }) {
@@ -63,17 +65,7 @@ export function calcularAlertasFaltas({ turmas, vinculos, frequencias, hoje }) {
   )
 }
 
-const TAMANHO_PAGINA = 1000
 
-async function buscarTodasPaginas(criarConsulta) {
-  const registros = []
-  for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
-    const { data, error } = await criarConsulta().range(inicio, inicio + TAMANHO_PAGINA - 1)
-    if (error) throw error
-    registros.push(...(data || []))
-    if (!data || data.length < TAMANHO_PAGINA) return registros
-  }
-}
 
 export async function carregarAlertasFaltas(client, { professorId, periodoLetivo, hoje }) {
   const [ano, semestre] = periodoLetivo.split('.')
