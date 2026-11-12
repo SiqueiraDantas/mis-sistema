@@ -103,6 +103,20 @@ function formatarTituloTurmaExportacao(turma) {
   return `${nomeTurma} (${formatarDiasTurma(turma)} - ${formatarHoraTurma(turma?.horario_inicio)})`
 }
 
+function formatarTelefoneExportacao(valor) {
+  const digitos = String(valor || '').replace(/\D/g, '')
+
+  if (digitos.length === 11) {
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`
+  }
+
+  if (digitos.length === 10) {
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`
+  }
+
+  return valor ? String(valor).trim() : ''
+}
+
 function normalizarNomeArquivo(valor) {
   return String(valor || '')
     .normalize('NFD')
@@ -1156,6 +1170,11 @@ function ModalExportarListas({
     setGerando,
   ] = useState(false)
 
+  const [
+    incluirContatos,
+    setIncluirContatos,
+  ] = useState(true)
+
   const [erro, setErro] =
     useState('')
 
@@ -1223,7 +1242,11 @@ function ModalExportarListas({
             id,
             nome,
             status,
-            periodo_letivo
+            periodo_letivo,
+            responsaveis (
+              nome,
+              telefone
+            )
           )
         `)
         .in(
@@ -1293,11 +1316,26 @@ function ModalExportarListas({
           )
         }
 
+        const responsavel =
+          Array.isArray(
+            aluno?.responsaveis
+          )
+            ? aluno.responsaveis[0]
+            : aluno?.responsaveis
+
         alunosPorTurma
           .get(item.turma_id)
           .set(
             item.aluno_id,
-            nomeAluno
+            {
+              nome: nomeAluno,
+              responsavel:
+                responsavel?.nome?.trim() || '',
+              telefone:
+                formatarTelefoneExportacao(
+                  responsavel?.telefone
+                ),
+            }
           )
       }
 
@@ -1529,7 +1567,7 @@ function ModalExportarListas({
         const turma of
         turmasSelecionadas
       ) {
-        const nomes = [
+        const alunosTurma = [
           ...(
             alunosPorTurma
               .get(turma.id)
@@ -1538,8 +1576,8 @@ function ModalExportarListas({
           ),
         ].sort(
           (a, b) =>
-            a.localeCompare(
-              b,
+            a.nome.localeCompare(
+              b.nome,
               'pt-BR'
             )
         )
@@ -1549,99 +1587,136 @@ function ModalExportarListas({
             turma
           )
 
-        const lista =
-          nomes.length > 0
-            ? nomes
-            : [
-                'Nenhum aluno vinculado nesta turma.',
-              ]
-
-        const alturaPrevista =
-          12 +
-          lista.length *
-          5
-
         if (
-          y +
-            alturaPrevista >
-          limiteConteudo
+          alunosTurma.length === 0
         ) {
-          abrirPagina()
-        }
-
-        escreverTituloTurma(
-          tituloTurma
-        )
-
-        for (
-          const [
-            index,
-            nome,
-          ] of
-          lista.entries()
-        ) {
-          const textoLinha =
-            nomes.length > 0
-              ? `- ${nome}`
-              : nome
-
-          const linhas =
-            doc.splitTextToSize(
-              textoLinha,
-              150
-            )
-
-          if (
-            y +
-              linhas.length *
-                5 >
-            limiteConteudo
-          ) {
+          if (y + 17 > limiteConteudo) {
             abrirPagina()
-
-            escreverTituloTurma(
-              `${tituloTurma} (continuação)`
-            )
           }
 
-          doc.setFont(
-            'helvetica',
-            'normal'
-          )
+          escreverTituloTurma(tituloTurma)
 
+          doc.setFont('helvetica', 'normal')
           doc.setFontSize(10)
-
-          doc.setTextColor(
-            nomes.length > 0
-              ? 35
-              : 110,
-
-            nomes.length > 0
-              ? 35
-              : 110,
-
-            nomes.length > 0
-              ? 35
-              : 110
-          )
-
+          doc.setTextColor(110, 110, 110)
           doc.text(
-            linhas,
+            'Nenhum aluno vinculado nesta turma.',
             margemLista,
             y
           )
 
-          y +=
-            linhas.length *
-            5
-
-          if (
-            index ===
-            lista.length - 1
-          ) {
-            y += 6
-          }
+          y += 11
+          continue
         }
+
+        if (!incluirContatos) {
+          const alturaPrevista =
+            12 + alunosTurma.length * 5
+
+          if (y + alturaPrevista > limiteConteudo) {
+            abrirPagina()
+          }
+
+          escreverTituloTurma(tituloTurma)
+
+          for (const aluno of alunosTurma) {
+            const linhas = doc.splitTextToSize(
+              `- ${aluno.nome}`,
+              150
+            )
+
+            if (y + linhas.length * 5 > limiteConteudo) {
+              abrirPagina()
+              escreverTituloTurma(
+                `${tituloTurma} (continuação)`
+              )
+            }
+
+            doc.setFont('helvetica', 'normal')
+            doc.setFontSize(10)
+            doc.setTextColor(35, 35, 35)
+            doc.text(linhas, margemLista, y)
+
+            y += linhas.length * 5
+          }
+
+          y += 6
+          continue
+        }
+
+        // Lista com responsável e telefone (tabela)
+        const colunas = [
+          { titulo: 'ALUNO', x: 16, largura: 76 },
+          { titulo: 'RESPONSÁVEL', x: 96, largura: 62 },
+          { titulo: 'TELEFONE', x: 162, largura: 32 },
+        ]
+
+        function escreverCabecalhoTabela() {
+          doc.setFillColor(238, 238, 238)
+          doc.rect(14, y - 4, larguraPagina - 28, 6.5, 'F')
+
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(8.5)
+          doc.setTextColor(40, 40, 40)
+
+          colunas.forEach(coluna => {
+            doc.text(coluna.titulo, coluna.x, y)
+          })
+
+          y += 6.5
+        }
+
+        if (y + 30 > limiteConteudo) {
+          abrirPagina()
+        }
+
+        escreverTituloTurma(tituloTurma)
+        escreverCabecalhoTabela()
+
+        for (const [index, aluno] of alunosTurma.entries()) {
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(9)
+
+          const celulas = [
+            `${index + 1}. ${aluno.nome}`,
+            aluno.responsavel || '—',
+            aluno.telefone || '—',
+          ].map((texto, i) =>
+            doc.splitTextToSize(texto, colunas[i].largura)
+          )
+
+          const alturaLinha =
+            Math.max(...celulas.map(c => c.length)) * 4.2 + 1.8
+
+          if (y + alturaLinha > limiteConteudo) {
+            abrirPagina()
+            escreverTituloTurma(
+              `${tituloTurma} (continuação)`
+            )
+            escreverCabecalhoTabela()
+          }
+
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(9)
+          doc.setTextColor(35, 35, 35)
+
+          celulas.forEach((linhas, i) => {
+            doc.text(linhas, colunas[i].x, y)
+          })
+
+          doc.setDrawColor(225, 225, 225)
+          doc.setLineWidth(0.2)
+          doc.line(
+            14,
+            y + alturaLinha - 3.4,
+            larguraPagina - 14,
+            y + alturaLinha - 3.4
+          )
+
+          y += alturaLinha
+        }
+
+        y += 6
       }
 
       const nomeArquivo =
@@ -1831,6 +1906,38 @@ function ModalExportarListas({
                 </select>
               </div>
             )}
+
+            <div className="pt-1">
+              <label className="mis-label">
+                Conteúdo da lista
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIncluirContatos(true)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                    incluirContatos
+                      ? 'border-amarelo bg-amarelo/10 text-amarelo'
+                      : 'border-mis-borda bg-mis-bg3 text-mis-texto2 hover:border-amarelo/30'
+                  }`}
+                >
+                  Aluno, responsável e telefone
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIncluirContatos(false)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                    !incluirContatos
+                      ? 'border-amarelo bg-amarelo/10 text-amarelo'
+                      : 'border-mis-borda bg-mis-bg3 text-mis-texto2 hover:border-amarelo/30'
+                  }`}
+                >
+                  Somente nome do aluno
+                </button>
+              </div>
+            </div>
 
             {erro && (
               <div className="bg-red-900/30 border border-red-800 text-red-400 text-xs rounded-lg px-3 py-2 flex items-center gap-2">
