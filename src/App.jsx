@@ -20,6 +20,7 @@ import Frequencia from './pages/Frequencia/Frequencia'
 import Alunos from './pages/Alunos/Alunos'
 import Turmas from './pages/Turmas/Turmas'
 import Relatorios from './pages/Diretor/Relatorios'
+import GestaoMatriculas from './pages/Matriculas/GestaoMatriculas'
 import DevPanel from './pages/Dev/DevPanel'
 
 export default function App() {
@@ -84,6 +85,15 @@ export default function App() {
                 element={
                   <RoleRoute perfil="diretor">
                     <DiretorDashboard />
+                  </RoleRoute>
+                }
+              />
+
+              <Route
+                path="matriculas"
+                element={
+                  <RoleRoute perfil="diretor">
+                    <GestaoMatriculas />
                   </RoleRoute>
                 }
               />

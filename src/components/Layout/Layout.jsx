@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Terminal,
   CalendarRange,
+  CalendarCheck,
 } from 'lucide-react'
 
 const menuProfessor = [
@@ -47,6 +48,11 @@ const menuDiretor = [
     path: '/alunos',
     icon: Users,
     label: 'Alunos',
+  },
+  {
+    path: '/matriculas',
+    icon: CalendarCheck,
+    label: 'Matrículas',
   },
   {
     path: '/relatorios',
