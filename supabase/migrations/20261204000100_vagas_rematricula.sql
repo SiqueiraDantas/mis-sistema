@@ -265,6 +265,68 @@ grant execute on function public.situacao_matricula_publica(text) to anon, authe
 --      descobre se um CPF estuda na escola).
 --    • Depois de 5 erros em 1 hora para o mesmo CPF, bloqueia por 1 hora.
 -- ---------------------------------------------------------------------
+-- CPF com 11 dígitos e dígitos verificadores corretos
+create or replace function public.cpf_valido(p text)
+returns boolean
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  d int[];
+  s int;
+  r int;
+begin
+  if p is null or p !~ '^\d{11}$' or p ~ '^(\d)\1{10}$' then
+    return false;
+  end if;
+
+  d := array(select substr(p, i, 1)::int from generate_series(1, 11) as i);
+
+  s := 0;
+  for i in 1..9 loop s := s + d[i] * (11 - i); end loop;
+  r := (s * 10) % 11;
+  if r = 10 then r := 0; end if;
+  if r <> d[10] then return false; end if;
+
+  s := 0;
+  for i in 1..10 loop s := s + d[i] * (12 - i); end loop;
+  r := (s * 10) % 11;
+  if r = 10 then r := 0; end if;
+  return r = d[11];
+end;
+$$;
+
+grant execute on function public.cpf_valido(text) to anon, authenticated;
+
+-- Endereço de quem chamou a API (quando o Supabase informa; senão, vazio)
+create or replace function public.ip_requisicao()
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  select nullif(trim(split_part(coalesce(
+    nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''
+  ), ',', 1)), '');
+$$;
+
+revoke all on function public.ip_requisicao() from public, anon, authenticated;
+
+-- Envios de matrícula pública por endereço (limite anti-abuso)
+create table if not exists public.envios_matricula (
+  id        bigserial primary key,
+  ip        text not null,
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists envios_matricula_ip_idx
+  on public.envios_matricula (ip, criado_em);
+
+alter table public.envios_matricula enable row level security;
+revoke all on table public.envios_matricula from anon, authenticated;
+
+
 create table if not exists public.tentativas_rematricula (
   id        bigserial primary key,
   cpf       text not null,
@@ -294,7 +356,7 @@ declare
   a        public.alunos%rowtype;
   r        public.responsaveis%rowtype;
 begin
-  if length(v_cpf) <> 11 or p_data_nascimento is null then
+  if not public.cpf_valido(v_cpf) or p_data_nascimento is null then
     return jsonb_build_object('erro', 'dados_invalidos');
   end if;
 
@@ -398,6 +460,9 @@ declare
   r            public.responsaveis%rowtype;
   v_anterior   public.alunos%rowtype;
   v_tem_anterior boolean := false;
+  v_atual      public.alunos%rowtype;
+  v_tem_atual  boolean := false;
+  v_ip         text;
   v_cpf        text;
   v_tipo       text;
   v_pedidas    text[];
@@ -415,7 +480,7 @@ begin
 
   a := jsonb_populate_record(null::public.alunos, p_aluno);
   r := jsonb_populate_record(null::public.responsaveis, p_responsavel);
-  v_cpf := nullif(regexp_replace(coalesce(a.cpf, ''), '\D', '', 'g'), '');
+  v_cpf := regexp_replace(coalesce(a.cpf, ''), '\D', '', 'g');
 
   if coalesce(trim(a.nome), '') = '' then
     raise exception 'Informe o nome do aluno.';
@@ -423,6 +488,14 @@ begin
 
   if coalesce(trim(r.nome), '') = '' then
     raise exception 'Informe o nome do responsável.';
+  end if;
+
+  if not public.cpf_valido(v_cpf) then
+    raise exception 'Informe um CPF válido do aluno.';
+  end if;
+
+  if a.data_nascimento is null then
+    raise exception 'Informe a data de nascimento do aluno.';
   end if;
 
   v_pedidas := array(
@@ -433,6 +506,20 @@ begin
 
   if array_length(v_pedidas, 1) is null then
     raise exception 'Selecione pelo menos uma oficina.';
+  end if;
+
+  -- Oficinas são conferidas ANTES de qualquer coisa que dependa do CPF,
+  -- para que a resposta não revele nada sobre o cadastro.
+  select string_agg(nome_pedido, ', ')
+    into v_faltando
+  from unnest(v_pedidas) as nome_pedido
+  where not exists (
+    select 1 from public.oficinas o
+    where o.nome = nome_pedido and coalesce(o.ativo, true)
+  );
+
+  if v_faltando is not null then
+    raise exception 'Algumas oficinas não foram encontradas: %', v_faltando;
   end if;
 
   -- ── Calendário ──────────────────────────────────────────────────
@@ -455,51 +542,56 @@ begin
     raise exception 'As matrículas de % foram encerradas em %.', p_periodo, to_char(c.encerramento, 'DD/MM/YYYY');
   end if;
 
-  -- ── Já estudou na escola? ───────────────────────────────────────
-  if v_cpf is not null then
-    select * into v_anterior
-    from public.alunos
-    where regexp_replace(coalesce(cpf, ''), '\D', '', 'g') = v_cpf
-      and periodo_letivo is distinct from p_periodo
-    order by periodo_letivo desc nulls last, numero_matricula desc nulls last
-    limit 1;
-    v_tem_anterior := found;
+  -- ── Limites anti-abuso (respostas normais, para os registros valerem) ──
+  v_ip := public.ip_requisicao();
+
+  delete from public.envios_matricula where criado_em < now() - interval '7 days';
+
+  if v_ip is not null and (
+    select count(*) from public.envios_matricula
+    where ip = v_ip and criado_em > now() - interval '1 hour'
+  ) >= 20 then
+    return jsonb_build_object('erro', 'limite_envios');
   end if;
 
-  if v_tem_anterior
-     and v_anterior.data_nascimento is not null
-     and a.data_nascimento is distinct from v_anterior.data_nascimento then
-    raise exception 'Este CPF já tem cadastro na escola, mas a data de nascimento não confere. Use a opção "Já sou aluno" ou procure a secretaria.';
+  if (
+    select count(*) from public.tentativas_rematricula
+    where cpf = v_cpf and criado_em > now() - interval '1 hour'
+  ) >= 5 then
+    return jsonb_build_object('erro', 'muitas_tentativas');
   end if;
 
-  if v_fase = 'veteranos' and not v_tem_anterior then
-    raise exception 'Nesta semana, só quem já é aluno pode se rematricular. As matrículas para novos alunos abrem em %.', to_char(c.abertura_novos, 'DD/MM/YYYY');
+  -- ── Cadastro anterior e cadastro neste período ──────────────────
+  select * into v_anterior
+  from public.alunos
+  where regexp_replace(coalesce(cpf, ''), '\D', '', 'g') = v_cpf
+    and periodo_letivo is distinct from p_periodo
+  order by periodo_letivo desc nulls last, numero_matricula desc nulls last
+  limit 1;
+  v_tem_anterior := found;
+
+  select * into v_atual
+  from public.alunos
+  where regexp_replace(coalesce(cpf, ''), '\D', '', 'g') = v_cpf
+    and periodo_letivo = p_periodo
+  limit 1;
+  v_tem_atual := found;
+
+  -- Mesma resposta (e mesma contagem de tentativas) que buscar_rematricula:
+  -- CPF existente com outra data de nascimento, ou CPF desconhecido na
+  -- semana dos veteranos.
+  if (v_tem_anterior and v_anterior.data_nascimento is distinct from a.data_nascimento)
+     or (v_tem_atual and v_atual.data_nascimento is distinct from a.data_nascimento)
+     or (v_fase = 'veteranos' and not v_tem_anterior) then
+    insert into public.tentativas_rematricula (cpf) values (v_cpf);
+    return jsonb_build_object('erro', 'nao_encontrado');
+  end if;
+
+  if v_tem_atual then
+    return jsonb_build_object('erro', 'ja_matriculado');
   end if;
 
   v_tipo := case when v_tem_anterior then 'rematricula' else 'matricula' end;
-
-  -- CPF já matriculado neste período?
-  if v_cpf is not null and exists (
-    select 1 from public.alunos
-    where regexp_replace(coalesce(cpf, ''), '\D', '', 'g') = v_cpf
-      and periodo_letivo = p_periodo
-  ) then
-    raise exception 'Já existe uma matrícula ou rematrícula para este CPF no período %.', p_periodo
-      using errcode = '23505';
-  end if;
-
-  -- Todas as oficinas existem e estão ativas?
-  select string_agg(nome_pedido, ', ')
-    into v_faltando
-  from unnest(v_pedidas) as nome_pedido
-  where not exists (
-    select 1 from public.oficinas o
-    where o.nome = nome_pedido and coalesce(o.ativo, true)
-  );
-
-  if v_faltando is not null then
-    raise exception 'Algumas oficinas não foram encontradas: %', v_faltando;
-  end if;
 
   -- ── Vagas ───────────────────────────────────────────────────────
   -- Trava as oficinas pedidas: duas famílias ao mesmo tempo não pegam
@@ -562,6 +654,10 @@ begin
     on conflict (periodo_letivo, oficina_id, cpf) do nothing;
   end if;
 
+  if v_ip is not null then
+    insert into public.envios_matricula (ip) values (v_ip);
+  end if;
+
   return jsonb_build_object(
     'aluno_id', v_aluno_id,
     'numero_matricula', v_numero,
@@ -573,6 +669,32 @@ end;
 $$;
 
 revoke all on function public.registrar_matricula_publica(jsonb, jsonb, text[], text, text[]) from public;
+
+-- Um CPF por período (trava no banco). Se já houver repetidos, a trava não
+-- é criada e aparece um aviso com os CPFs para corrigir à mão.
+do $$
+declare
+  v_repetidos text;
+begin
+  select string_agg(format('%s em %s', c, p), '; ')
+    into v_repetidos
+  from (
+    select regexp_replace(cpf, '\D', '', 'g') as c, periodo_letivo as p
+    from public.alunos
+    where coalesce(regexp_replace(cpf, '\D', '', 'g'), '') <> ''
+    group by 1, 2
+    having count(*) > 1
+  ) d;
+
+  if v_repetidos is null then
+    create unique index if not exists alunos_cpf_periodo_unico
+      on public.alunos ((regexp_replace(cpf, '\D', '', 'g')), periodo_letivo)
+      where coalesce(regexp_replace(cpf, '\D', '', 'g'), '') <> '';
+  else
+    raise notice 'ATENÇÃO: CPFs repetidos no mesmo período: %. Corrija e rode este arquivo de novo.', v_repetidos;
+  end if;
+end;
+$$;
 grant execute on function public.registrar_matricula_publica(jsonb, jsonb, text[], text, text[]) to anon, authenticated;
 
 

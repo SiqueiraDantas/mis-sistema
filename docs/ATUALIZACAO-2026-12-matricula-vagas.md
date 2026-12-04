@@ -32,12 +32,15 @@ Sem datas cadastradas, o formulário continua aberto para todos, como hoje.
   (Aguardando → Chamado → Matriculado / Desistiu). Quem é chamado é matriculado pela tela **Alunos**.
 
 ### Segurança
+- **CPF do aluno é obrigatório e precisa ser válido** (dígitos verificadores). Cada CPF só pode ter **uma matrícula por período** (trava no banco).
 - A busca de rematrícula só devolve dados se **CPF e data de nascimento** conferirem.
-- A mensagem de erro é a mesma para "CPF não existe" e "data errada", então ninguém descobre
-  se um CPF estuda na escola.
-- Depois de **5 tentativas erradas em 1 hora** para o mesmo CPF, a busca fica bloqueada por 1 hora.
+- A resposta é a mesma para "CPF não existe" e "data errada", **tanto na busca quanto no envio da matrícula**, então ninguém descobre se um CPF estuda na escola nem acerta a data por tentativa.
+- **5 tentativas erradas em 1 hora** para o mesmo CPF (somando busca e envio) bloqueiam aquele CPF por 1 hora.
+- **No máximo 20 matrículas por hora vindas da mesma conexão**, quando o Supabase informa o endereço de quem enviou. Isso dificulta que alguém lote as vagas com matrículas falsas.
 - Vagas, calendário e semana dos veteranos são conferidos **no banco**, não só na tela.
 - Duas famílias ao mesmo tempo não conseguem pegar a mesma última vaga.
+
+> Se o Passo 6 avisar **"CPFs repetidos no mesmo período"**, anote os CPFs, corrija na tabela `alunos` e rode o arquivo de novo.
 
 ### Importante: cadastro por período continua igual
 Cada rematrícula ainda cria um registro do aluno no novo período (como já acontecia), agora

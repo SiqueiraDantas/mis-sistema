@@ -125,3 +125,19 @@ export function somarDias(iso, dias) {
   const d = String(data.getDate()).padStart(2, '0')
   return `${data.getFullYear()}-${m}-${d}`
 }
+
+// Respostas de registrar_matricula_publica que vêm como { erro: '...' }
+export function mensagemErroMatricula(codigo) {
+  switch (codigo) {
+    case 'nao_encontrado':
+      return 'Não foi possível confirmar os dados do aluno. Confira o CPF e a data de nascimento. Se o problema continuar, procure a secretaria da escola.'
+    case 'ja_matriculado':
+      return 'Este aluno já está matriculado neste período. Não precisa enviar de novo.'
+    case 'muitas_tentativas':
+      return 'Muitas tentativas com este CPF. Aguarde 1 hora ou procure a secretaria da escola.'
+    case 'limite_envios':
+      return 'Muitas matrículas foram enviadas desta conexão na última hora. Tente mais tarde ou procure a secretaria da escola.'
+    default:
+      return 'Não foi possível enviar a matrícula agora. Tente de novo em instantes.'
+  }
+}

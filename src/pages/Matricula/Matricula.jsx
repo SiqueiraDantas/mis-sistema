@@ -19,6 +19,7 @@ import { PERIODO_ATUAL, anoDoPeriodo } from '../../config/periodo'
 import {
   formatarDataBR,
   formularioDaRematricula,
+  mensagemErroMatricula,
   mensagemErroRematricula,
   situacaoVaga,
 } from '../../utils/matricula'
@@ -1251,6 +1252,12 @@ export default function Matricula() {
 
       if (errMatricula) {
         throw errMatricula
+      }
+
+      if (resultadoMatricula?.erro) {
+        throw new Error(
+          mensagemErroMatricula(resultadoMatricula.erro)
+        )
       }
 
       const alunoBuscado = {

@@ -65,3 +65,11 @@ test('rematrícula preenche o formulário e só pré-marca oficinas com vaga', (
   assert.deepEqual(form.oficinas, ['Tuba'])
   assert.deepEqual(form.lista_espera, [])
 })
+
+test('mensagens de erro da matrícula não revelam o cadastro', async () => {
+  const { mensagemErroMatricula } = await import('../src/utils/matricula.js')
+  const texto = mensagemErroMatricula('nao_encontrado')
+  assert.ok(!/já tem cadastro/i.test(texto))
+  assert.match(mensagemErroMatricula('limite_envios'), /conexão/)
+  assert.match(mensagemErroMatricula('qualquer'), /Tente de novo/)
+})
