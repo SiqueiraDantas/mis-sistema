@@ -84,13 +84,13 @@ export function formularioDaRematricula(resultado, cpfDigitado, oficinasDisponiv
 export function mensagemErroRematricula(codigo) {
   switch (codigo) {
     case 'nao_encontrado':
-      return 'Não encontramos um cadastro com esse CPF e essa data de nascimento. Confira os dados. Se o aluno nunca estudou na escola, escolha "É minha primeira vez".'
+      return 'Não encontramos o cadastro. Confira o CPF, a data de nascimento e o nome completo do aluno (como está no cadastro da escola). Se o aluno nunca estudou na escola, escolha "É minha primeira vez". Se continuar, procure a secretaria.'
     case 'ja_matriculado':
       return 'Este aluno já está matriculado no novo período. Não precisa fazer de novo.'
     case 'muitas_tentativas':
       return 'Muitas tentativas com este CPF. Aguarde 1 hora ou procure a secretaria da escola.'
     case 'dados_invalidos':
-      return 'Informe um CPF válido e a data de nascimento completa.'
+      return 'Informe um CPF válido, a data de nascimento completa e o nome completo do aluno.'
     default:
       return 'Não foi possível buscar o cadastro agora. Tente de novo em instantes.'
   }
@@ -130,7 +130,7 @@ export function somarDias(iso, dias) {
 export function mensagemErroMatricula(codigo) {
   switch (codigo) {
     case 'nao_encontrado':
-      return 'Não foi possível confirmar os dados do aluno. Confira o CPF e a data de nascimento. Se o problema continuar, procure a secretaria da escola.'
+      return 'Não foi possível confirmar os dados do aluno. Confira o CPF, a data de nascimento e o nome completo. Se o problema continuar, procure a secretaria da escola.'
     case 'ja_matriculado':
       return 'Este aluno já está matriculado neste período. Não precisa enviar de novo.'
     case 'muitas_tentativas':

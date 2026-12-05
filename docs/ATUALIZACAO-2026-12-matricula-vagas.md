@@ -4,7 +4,10 @@
 
 ### Para as famílias (formulário `/matricula`)
 - A primeira tela pergunta **"Você já é aluno da escola?"**
-  - **Sim, quero me rematricular:** a família digita o **CPF e a data de nascimento do aluno**.
+  - **Sim, quero me rematricular:** a família digita o **nome completo, o CPF e a data de nascimento do aluno**.
+    Se o cadastro antigo tem data de nascimento, ela precisa conferir; se não tem (caso de quase todos
+    os cadastros de 2026.1 e 2026.2), quem precisa conferir é o **nome completo** (sem diferença de
+    maiúsculas, acentos ou espaços). A data informada fica gravada no novo período.
     O formulário já vem preenchido com o cadastro do semestre anterior; é só conferir,
     corrigir o que mudou e escolher as oficinas.
   - **Não, é minha primeira vez:** cadastro completo, como antes.
@@ -59,6 +62,10 @@ na **fase 2** da reestruturação, porque mexe nos dados existentes e em várias
 > Pode rodar antes de publicar o site: o formulário antigo continua funcionando.
 > ⚠️ Depois deste passo, **não rode de novo o arquivo do Passo 1** (`20261112000100_matricula_segura.sql`).
 > Se rodar por engano, rode o Passo 6 outra vez.
+
+### Passo 6b — Banco de dados: rematrícula por nome (cadastros sem data de nascimento)
+Rode `supabase/migrations/20261205000100_rematricula_por_nome.sql` no SQL Editor.
+> Se algum dia rodar o Passo 6 de novo, rode este logo depois.
 
 ### Passo 7 — Publicar o site
 Aprove o pull request (ou substitua os arquivos) e publique na Vercel como de costume.
