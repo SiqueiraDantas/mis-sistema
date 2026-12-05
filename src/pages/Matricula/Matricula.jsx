@@ -19,6 +19,7 @@ import { PERIODO_ATUAL, anoDoPeriodo } from '../../config/periodo'
 import {
   formatarDataBR,
   formularioDaRematricula,
+  mascaraCpf,
   mensagemErroMatricula,
   mensagemErroRematricula,
   situacaoVaga,
@@ -1623,7 +1624,8 @@ export default function Matricula() {
                   inputMode="numeric"
                   placeholder="000.000.000-00"
                   value={busca.cpf}
-                  onChange={e => setBuscaCampo('cpf', e.target.value)}
+                  maxLength={14}
+                  onChange={e => setBuscaCampo('cpf', mascaraCpf(e.target.value))}
                 />
 
                 <CamposNascimento
@@ -1757,12 +1759,14 @@ export default function Matricula() {
                     label="CPF"
                     required
                     placeholder="000.000.000-00"
+                    inputMode="numeric"
+                    maxLength={14}
                     value={form.cpf}
                     onChange={
                       e =>
                         set(
                           'cpf',
-                          e.target.value
+                          mascaraCpf(e.target.value)
                         )
                     }
                     error={erros.cpf}

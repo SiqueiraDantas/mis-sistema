@@ -73,3 +73,13 @@ test('mensagens de erro da matrícula não revelam o cadastro', async () => {
   assert.match(mensagemErroMatricula('limite_envios'), /conexão/)
   assert.match(mensagemErroMatricula('qualquer'), /Tente de novo/)
 })
+
+test('máscara de CPF', async () => {
+  const { mascaraCpf } = await import('../src/utils/matricula.js')
+  assert.equal(mascaraCpf('529'), '529')
+  assert.equal(mascaraCpf('5299'), '529.9')
+  assert.equal(mascaraCpf('5299822'), '529.982.2')
+  assert.equal(mascaraCpf('52998224725'), '529.982.247-25')
+  assert.equal(mascaraCpf('529.982.247-25999'), '529.982.247-25')
+  assert.equal(mascaraCpf('abc'), '')
+})
