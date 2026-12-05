@@ -2,6 +2,9 @@
 -- PASSO 1 — Matrícula pública segura (pode rodar a qualquer momento)
 -- Rode no Supabase: SQL Editor → New query → cole tudo → Run.
 -- Este passo só ADICIONA coisas; não apaga nem bloqueia nada.
+-- ⚠️ Depois de rodar o PASSO 6 (20261204000100_vagas_rematricula.sql),
+--    NÃO rode este arquivo de novo: ele recriaria a versão antiga da
+--    matrícula pública. Se rodar por engano, rode o Passo 6 outra vez.
 -- =====================================================================
 
 
