@@ -595,6 +595,7 @@ export default function Matricula() {
     nascimento_dia: '',
     nascimento_mes: '',
     nascimento_ano: '',
+    nome: '',
     erro: '',
     buscando: false,
   })
@@ -730,6 +731,7 @@ export default function Matricula() {
       nascimento_dia: '',
       nascimento_mes: '',
       nascimento_ano: '',
+      nome: '',
       erro: '',
       buscando: false,
     })
@@ -759,6 +761,11 @@ export default function Matricula() {
       return
     }
 
+    if (busca.nome.trim().split(/\s+/).length < 2) {
+      setBusca(b => ({ ...b, erro: 'Informe o nome completo do aluno.' }))
+      return
+    }
+
     setBusca(b => ({ ...b, buscando: true, erro: '' }))
 
     const { data, error } = await supabase.rpc(
@@ -767,6 +774,7 @@ export default function Matricula() {
         p_cpf: normalizarCpf(busca.cpf),
         p_data_nascimento: nascimento,
         p_periodo: periodoMatricula,
+        p_nome: busca.nome.trim(),
       }
     )
 
@@ -1597,10 +1605,18 @@ export default function Matricula() {
               </h2>
 
               <p className="text-xs text-mis-texto2 mb-4">
-                Use o CPF e a data de nascimento do aluno (não do responsável).
+                Use os dados do aluno (não do responsável).
               </p>
 
               <div className="space-y-4">
+                <Input
+                  label="Nome completo do aluno"
+                  required
+                  placeholder="Como está no cadastro da escola"
+                  value={busca.nome}
+                  onChange={e => setBuscaCampo('nome', e.target.value)}
+                />
+
                 <Input
                   label="CPF do aluno"
                   required
@@ -1687,23 +1703,29 @@ export default function Matricula() {
 
               <div className="space-y-4">
 
-                <Input
-                  label="Nome completo"
-                  required
-                  placeholder="Nome do aluno"
-                  value={form.nome}
-                  onChange={
-                    e =>
-                      set(
-                        'nome',
-                        e.target.value
-                      )
-                  }
-                  error={erros.nome}
-                />
+                {modo !== 'rematricula' && (
+                  <Input
+                    label="Nome completo"
+                    required
+                    placeholder="Nome do aluno"
+                    value={form.nome}
+                    onChange={
+                      e =>
+                        set(
+                          'nome',
+                          e.target.value
+                        )
+                    }
+                    error={erros.nome}
+                  />
+                )}
 
                 {modo === 'rematricula' ? (
                   <div className="bg-mis-bg3 border border-mis-borda rounded-lg px-3 py-2.5 text-sm space-y-1">
+                    <div className="flex justify-between gap-3">
+                      <span className="text-mis-texto2">Aluno</span>
+                      <span className="text-mis-texto font-medium text-right">{form.nome}</span>
+                    </div>
                     <div className="flex justify-between gap-3">
                       <span className="text-mis-texto2">CPF</span>
                       <span className="text-mis-texto font-medium">{form.cpf}</span>
