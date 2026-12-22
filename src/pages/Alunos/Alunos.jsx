@@ -18,7 +18,8 @@ import {
   RefreshCw,
   CalendarDays,
 } from 'lucide-react'
-import { ANO_LETIVO_ATUAL, PERIODO_ATUAL } from '../../config/periodo'
+import { ANO_LETIVO_ATUAL, PERIODO_ATUAL, anoDoPeriodo } from '../../config/periodo'
+import { usePeriodo } from '../../contexts/PeriodoContext'
 
 const OFICINAS = [
   'Flauta Doce',
@@ -303,7 +304,8 @@ function normalizarProgramaSocial(valor) {
 }
 
 function extrairOficinasPeriodoAtual(
-  matriculasOficinas
+  matriculasOficinas,
+  periodo = PERIODO_PADRAO
 ) {
   const registros =
     Array.isArray(
@@ -316,11 +318,8 @@ function extrairOficinasPeriodoAtual(
     registros
       .filter(
         item =>
-          Number(
-            item?.ano_letivo
-          ) === ANO_ATUAL &&
           item?.periodo_letivo ===
-            PERIODO_PADRAO
+            periodo
       )
       .map(
         item =>
@@ -605,6 +604,9 @@ function ModalEdicao({
     let ativo = true
 
     async function carregarOficinasAluno() {
+      const periodoAluno =
+        aluno.periodo_letivo || PERIODO_PADRAO
+
       setLoadingOficinas(
         true
       )
@@ -627,12 +629,8 @@ function ModalEdicao({
             aluno.id
           )
           .eq(
-            'ano_letivo',
-            ANO_ATUAL
-          )
-          .eq(
             'periodo_letivo',
-            PERIODO_PADRAO
+            periodoAluno
           )
 
         if (error) {
@@ -681,7 +679,7 @@ function ModalEdicao({
     return () => {
       ativo = false
     }
-  }, [aluno.id])
+  }, [aluno.id, aluno.periodo_letivo])
 
   async function salvar() {
     if (!form.nome.trim()) {
@@ -853,12 +851,14 @@ function ModalEdicao({
         oficinasSelecionadas = oficinasBanco || []
       }
 
+      const periodoAluno = aluno.periodo_letivo || PERIODO_PADRAO
+      const anoAluno = Number(aluno.ano_letivo) || anoDoPeriodo(periodoAluno)
+
       const { data: jaMatriculado, error: erroMatriculas } = await supabase
         .from('matriculas_oficinas')
         .select('oficina_id')
         .eq('aluno_id', aluno.id)
-        .eq('ano_letivo', ANO_ATUAL)
-        .eq('periodo_letivo', PERIODO_PADRAO)
+        .eq('periodo_letivo', periodoAluno)
 
       if (erroMatriculas) {
         throw erroMatriculas
@@ -876,8 +876,7 @@ function ModalEdicao({
           .from('matriculas_oficinas')
           .delete()
           .eq('aluno_id', aluno.id)
-          .eq('ano_letivo', ANO_ATUAL)
-          .eq('periodo_letivo', PERIODO_PADRAO)
+          .eq('periodo_letivo', periodoAluno)
           .in('oficina_id', idsRemover)
 
         if (errorDeleteOficinas) {
@@ -890,8 +889,8 @@ function ModalEdicao({
         .map(o => ({
           aluno_id: aluno.id,
           oficina_id: o.id,
-          ano_letivo: ANO_ATUAL,
-          periodo_letivo: PERIODO_PADRAO,
+          ano_letivo: anoAluno,
+          periodo_letivo: periodoAluno,
         }))
 
       if (novas.length > 0) {
@@ -1537,7 +1536,7 @@ function ModalEdicao({
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-mis-texto2 mb-3">
-              Oficinas — {PERIODO_PADRAO}
+              Oficinas — {aluno.periodo_letivo || PERIODO_PADRAO}
             </p>
 
             {loadingOficinas
@@ -1980,6 +1979,10 @@ function ModalExcluir({
 export default function Alunos() {
   const { avisar, confirmar } = useDialogo()
 
+  // Período escolhido no seletor do topo (diretor/dev); professores ficam no atual
+  const { periodoLetivo } = usePeriodo()
+  const periodoLista = periodoLetivo || PERIODO_PADRAO
+
   const {
     isDiretor,
   } = useAuth()
@@ -2089,12 +2092,8 @@ export default function Alunos() {
                 )
               `)
               .eq(
-                'ano_letivo',
-                ANO_ATUAL
-              )
-              .eq(
                 'periodo_letivo',
-                PERIODO_PADRAO
+                periodoLista
               )
 
           if (
@@ -2167,7 +2166,8 @@ export default function Alunos() {
                   const oficinas =
                     extrairOficinasPeriodoAtual(
                       aluno
-                        .matriculas_oficinas
+                        .matriculas_oficinas,
+                      periodoLista
                     )
 
                   return oficinas.includes(
@@ -2202,6 +2202,7 @@ export default function Alunos() {
         filtroOficina,
         filtroTipo,
         ordenacao,
+        periodoLista,
       ]
     )
 
@@ -2350,7 +2351,7 @@ export default function Alunos() {
 
     const confirmou =
       await confirmar(
-        `Deseja reenviar as mensagens de WhatsApp que falharam para os alunos do período ${PERIODO_PADRAO}?\n\n` +
+        `Deseja reenviar as mensagens de WhatsApp que falharam para os alunos do período ${periodoLista}?\n\n` +
         'Será feito 1 envio por aluno, inclusive quando irmãos possuem o mesmo responsável.'
       )
 
@@ -2386,7 +2387,7 @@ export default function Alunos() {
         )
         .eq(
           'alunos.periodo_letivo',
-          PERIODO_PADRAO
+          periodoLista
         )
         .not(
           'telefone',
@@ -2415,7 +2416,7 @@ export default function Alunos() {
         0
       ) {
         avisar(
-          `Não há mensagens com falha para reenviar no período ${PERIODO_PADRAO}.`
+          `Não há mensagens com falha para reenviar no período ${periodoLista}.`
         )
 
         return
@@ -2595,7 +2596,7 @@ export default function Alunos() {
               : ''
             }
             {' · '}
-            {PERIODO_PADRAO}
+            {periodoLista}
           </p>
         </div>
 
@@ -2925,7 +2926,8 @@ export default function Alunos() {
                   const oficinas =
                     extrairOficinasPeriodoAtual(
                       aluno
-                        .matriculas_oficinas
+                        .matriculas_oficinas,
+                      periodoLista
                     )
 
                   const responsavel =
