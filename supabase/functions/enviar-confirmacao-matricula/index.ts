@@ -17,7 +17,7 @@
 //     (oficina com "(Macaoca)" no nome → grupo de Macaoca; as outras → Sede;
 //      aluno nas duas → recebe os dois links)
 //   WHATSAPP_LINK_GRUPO       (antigo) usado como Sede se o de cima não existir
-//   WHATSAPP_CONTATO_ESCOLA   telefone para os pais falarem com a escola, ex.: (85) 99999-0000
+//   WHATSAPP_CONTATO_ESCOLA   (opcional) como os pais falam com a escola; padrão: "grupo ou fale com a Vall ou o Siqueira Júnior"
 //   WHATSAPP_TEMPLATE         (opcional) padrão: confirmacao_matricula
 //   WHATSAPP_TEMPLATE_GRUPO   (opcional) padrão: confirmacao_matricula_grupo
 //   WHATSAPP_TEMPLATE_IDIOMA  (opcional) padrão: pt_BR
@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
   const phoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')
   const linkSede = (Deno.env.get('WHATSAPP_LINK_GRUPO_SEDE') || Deno.env.get('WHATSAPP_LINK_GRUPO') || '').trim()
   const linkMacaoca = (Deno.env.get('WHATSAPP_LINK_GRUPO_MACAOCA') || '').trim()
-  const contatoEscola = limpar(Deno.env.get('WHATSAPP_CONTATO_ESCOLA') || 'secretaria da escola', 60)
+  const contatoEscola = limpar(Deno.env.get('WHATSAPP_CONTATO_ESCOLA') || 'grupo ou fale com a Vall ou o Siqueira Júnior', 60)
   const modelo = Deno.env.get('WHATSAPP_TEMPLATE') || 'confirmacao_matricula'
   const modeloGrupo = Deno.env.get('WHATSAPP_TEMPLATE_GRUPO') || 'confirmacao_matricula_grupo'
   const idioma = Deno.env.get('WHATSAPP_TEMPLATE_IDIOMA') || 'pt_BR'
