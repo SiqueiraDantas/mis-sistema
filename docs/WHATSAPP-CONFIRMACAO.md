@@ -46,7 +46,7 @@ Número de matrícula: {{6}}
 Este número só envia avisos automáticos. Para falar com a escola, chame no {{7}}. Obrigado!
 ```
 
-### Modelo `confirmacao_matricula_grupo` (quem não está no grupo)
+### Modelo `confirmacao_matricula_com_grupo` (quem não está no grupo)
 ```
 Olá, {{1}}! A {{2}} de {{3}} na Escola de Música Made In Sertão para o período {{4}} foi confirmada.
 
