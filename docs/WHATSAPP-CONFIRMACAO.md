@@ -16,8 +16,9 @@ O diretor pode reenviar as que falharam pelo botão da tela **Alunos**.
 
 ## 1. Ligar o número da escola à API oficial (uma vez só)
 
-A Meta permite usar **o mesmo número** no app WhatsApp Business e na API ("coexistência").
-A equipe continua conversando pelo celular normalmente.
+A escola usa o número **+55 85 92199-5573** só para os avisos automáticos (ele saiu do app WhatsApp
+Business em 30/12/2026). Por isso a mensagem traz o telefone de contato da escola.
+Mantenha o chip ativo (com recarga), senão a operadora pode repassar o número.
 
 1. No celular da escola, atualize o **WhatsApp Business** (versão 2.24.17 ou mais nova).
 2. Em **business.facebook.com**, confira se a escola tem um portfólio empresarial (antigo Gerenciador de Negócios).
@@ -40,7 +41,7 @@ Olá, {{1}}! A {{2}} de {{3}} na Escola de Música Made In Sertão para o perío
 Oficinas: {{5}}
 Número de matrícula: {{6}}
 
-Qualquer dúvida, é só responder esta mensagem.
+Este número só envia avisos automáticos. Para falar com a escola, chame no {{7}}.
 ```
 
 ### Modelo `confirmacao_matricula_grupo` (quem não está no grupo)
@@ -52,12 +53,14 @@ Número de matrícula: {{6}}
 
 Para receber os avisos da escola, entre no nosso grupo do WhatsApp: {{7}}
 
-Qualquer dúvida, é só responder esta mensagem.
+Este número só envia avisos automáticos. Para falar com a escola, chame no {{8}}.
 ```
 
 Exemplos para a Meta (ela pede na criação):
 `{{1}}` Maria · `{{2}}` rematrícula · `{{3}}` João da Silva · `{{4}}` 2027.1 ·
-`{{5}}` Violão, Flauta Doce · `{{6}}` 2027-B-MAD-000123 · `{{7}}` https://chat.whatsapp.com/ABC123
+`{{5}}` Violão, Flauta Doce · `{{6}}` 2027-B-MAD-000123 ·
+no modelo sem grupo `{{7}}` (85) 99999-0000 ·
+no modelo com grupo `{{7}}` https://chat.whatsapp.com/ABC123 e `{{8}}` (85) 99999-0000
 
 A aprovação costuma levar de alguns minutos a 1 dia.
 
@@ -79,6 +82,7 @@ Anote também o **Phone number ID** (WhatsApp → Configuração da API).
 | `WHATSAPP_TOKEN` | o token do passo 3 |
 | `WHATSAPP_PHONE_NUMBER_ID` | o Phone number ID |
 | `WHATSAPP_LINK_GRUPO` | o link de convite do grupo (`https://chat.whatsapp.com/...`) |
+| `WHATSAPP_CONTATO_ESCOLA` | o telefone para os pais falarem com a escola, ex.: `(85) 99999-0000` |
 
 Depois, no computador, dentro da pasta do projeto:
 ```bash

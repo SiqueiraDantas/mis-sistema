@@ -13,6 +13,7 @@
 //   WHATSAPP_TOKEN            token de acesso permanente da Meta
 //   WHATSAPP_PHONE_NUMBER_ID  "Phone number ID" do número da escola
 //   WHATSAPP_LINK_GRUPO       link de convite do grupo (https://chat.whatsapp.com/...)
+//   WHATSAPP_CONTATO_ESCOLA   telefone para os pais falarem com a escola, ex.: (85) 99999-0000
 //   WHATSAPP_TEMPLATE         (opcional) padrão: confirmacao_matricula
 //   WHATSAPP_TEMPLATE_GRUPO   (opcional) padrão: confirmacao_matricula_grupo
 //   WHATSAPP_TEMPLATE_IDIOMA  (opcional) padrão: pt_BR
@@ -63,6 +64,7 @@ Deno.serve(async (req: Request) => {
   const token = Deno.env.get('WHATSAPP_TOKEN')
   const phoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')
   const linkGrupo = (Deno.env.get('WHATSAPP_LINK_GRUPO') || '').trim()
+  const contatoEscola = limpar(Deno.env.get('WHATSAPP_CONTATO_ESCOLA') || 'secretaria da escola', 60)
   const modelo = Deno.env.get('WHATSAPP_TEMPLATE') || 'confirmacao_matricula'
   const modeloGrupo = Deno.env.get('WHATSAPP_TEMPLATE_GRUPO') || 'confirmacao_matricula_grupo'
   const idioma = Deno.env.get('WHATSAPP_TEMPLATE_IDIOMA') || 'pt_BR'
@@ -162,6 +164,7 @@ Deno.serve(async (req: Request) => {
     limpar(oficinas || 'a confirmar', 300),
     limpar(aluno.numero_matricula || '—', 40),
     ...(mandarLink ? [linkGrupo] : []),
+    contatoEscola,
   ].map(text => ({ type: 'text', text }))
 
   const corpo = {
