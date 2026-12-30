@@ -12,7 +12,11 @@
 // Segredos (Supabase → Edge Functions → Secrets):
 //   WHATSAPP_TOKEN            token de acesso permanente da Meta
 //   WHATSAPP_PHONE_NUMBER_ID  "Phone number ID" do número da escola
-//   WHATSAPP_LINK_GRUPO       link de convite do grupo (https://chat.whatsapp.com/...)
+//   WHATSAPP_LINK_GRUPO_SEDE      link de convite do grupo da Sede (https://chat.whatsapp.com/...)
+//   WHATSAPP_LINK_GRUPO_MACAOCA   link de convite do grupo de Macaoca
+//     (oficina com "(Macaoca)" no nome → grupo de Macaoca; as outras → Sede;
+//      aluno nas duas → recebe os dois links)
+//   WHATSAPP_LINK_GRUPO       (antigo) usado como Sede se o de cima não existir
 //   WHATSAPP_CONTATO_ESCOLA   telefone para os pais falarem com a escola, ex.: (85) 99999-0000
 //   WHATSAPP_TEMPLATE         (opcional) padrão: confirmacao_matricula
 //   WHATSAPP_TEMPLATE_GRUPO   (opcional) padrão: confirmacao_matricula_grupo
@@ -63,7 +67,8 @@ Deno.serve(async (req: Request) => {
 
   const token = Deno.env.get('WHATSAPP_TOKEN')
   const phoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')
-  const linkGrupo = (Deno.env.get('WHATSAPP_LINK_GRUPO') || '').trim()
+  const linkSede = (Deno.env.get('WHATSAPP_LINK_GRUPO_SEDE') || Deno.env.get('WHATSAPP_LINK_GRUPO') || '').trim()
+  const linkMacaoca = (Deno.env.get('WHATSAPP_LINK_GRUPO_MACAOCA') || '').trim()
   const contatoEscola = limpar(Deno.env.get('WHATSAPP_CONTATO_ESCOLA') || 'secretaria da escola', 60)
   const modelo = Deno.env.get('WHATSAPP_TEMPLATE') || 'confirmacao_matricula'
   const modeloGrupo = Deno.env.get('WHATSAPP_TEMPLATE_GRUPO') || 'confirmacao_matricula_grupo'
@@ -144,14 +149,24 @@ Deno.serve(async (req: Request) => {
     .select('oficinas (nome)')
     .eq('aluno_id', alunoId)
 
-  const oficinas = [
+  const listaOficinas: string[] = [
     ...new Set(
       (vinculos || [])
         // deno-lint-ignore no-explicit-any
-        .map((v: any) => v?.oficinas?.nome)
+        .map((v: any) => String(v?.oficinas?.nome || ''))
         .filter(Boolean),
     ),
-  ].join(', ')
+  ]
+  const oficinas = listaOficinas.join(', ')
+
+  // Qual grupo: oficina com "Macaoca" no nome → Macaoca; as outras → Sede
+  const temMacaoca = listaOficinas.some(n => /macaoca/i.test(n))
+  const temSede = listaOficinas.length === 0 || listaOficinas.some(n => !/macaoca/i.test(n))
+  const links: string[] = []
+  if (temSede && linkSede) links.push(temMacaoca && linkMacaoca ? `Sede ${linkSede}` : linkSede)
+  if (temMacaoca && linkMacaoca) links.push(temSede && linkSede ? `Macaoca ${linkMacaoca}` : linkMacaoca)
+  if (links.length === 0 && (linkSede || linkMacaoca)) links.push(linkSede || linkMacaoca)
+  const linkGrupo = links.join(' e ')
 
   const tipo = aluno.tipo === 'rematricula' ? 'rematrícula' : 'matrícula'
   const mandarLink = resp.no_grupo_whatsapp !== true && linkGrupo !== ''

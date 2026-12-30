@@ -4,7 +4,9 @@ Depois de cada matrícula ou rematrícula feita pelo site, o responsável recebe
 do **WhatsApp Business da escola**:
 
 - **Já está no grupo** (marcou "sim" no formulário) → só a confirmação.
-- **Não está no grupo** → a confirmação **e o link do grupo**, para entrar sozinho.
+- **Não está no grupo** → a confirmação **e o link do grupo**, para entrar sozinho:
+  oficina com "(Macaoca)" no nome → grupo de **Macaoca**; as outras → grupo da **Sede**;
+  aluno com oficinas nos dois lugares → recebe os dois links.
 
 Quem entrou só na lista de espera não recebe nada (não tem matrícula ainda).
 O diretor pode reenviar as que falharam pelo botão da tela **Alunos**.
@@ -81,7 +83,8 @@ Anote também o **Phone number ID** (WhatsApp → Configuração da API).
 |---|---|
 | `WHATSAPP_TOKEN` | o token do passo 3 |
 | `WHATSAPP_PHONE_NUMBER_ID` | o Phone number ID |
-| `WHATSAPP_LINK_GRUPO` | o link de convite do grupo (`https://chat.whatsapp.com/...`) |
+| `WHATSAPP_LINK_GRUPO_SEDE` | o link de convite do grupo da **Sede** (`https://chat.whatsapp.com/...`) |
+| `WHATSAPP_LINK_GRUPO_MACAOCA` | o link de convite do grupo de **Macaoca** |
 | `WHATSAPP_CONTATO_ESCOLA` | o telefone para os pais falarem com a escola, ex.: `(85) 99999-0000` |
 
 Depois, no computador, dentro da pasta do projeto:
